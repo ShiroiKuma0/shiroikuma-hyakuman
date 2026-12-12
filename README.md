@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.0.0+017`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
+**📥 Latest release: [`0.0.0+018`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
 
 </div>
 
@@ -44,6 +44,7 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
 - **The look is yours.** Every colour, size and font is a role on the app's UI page. Three
   looks set many at once — black with yellow writing, white pages on a wooden bookshelf, or
   white everywhere — and all of it travels, with the diary's index, in Export / Import.
+  A search field at the head of that page finds any setting, in all three languages at once.
 - Japanese, English and Czech, each complete.
 
 ## Building

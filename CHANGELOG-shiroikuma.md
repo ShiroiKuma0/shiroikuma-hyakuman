@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.0+018 — 2026-12-12
+
+### 白い熊 百万瞬間
+
+- A search field stands at the head of the UI page, above the chip index, with a magnifier at
+  its left and a ✕ that empties it. It finds section headings, rows, their descriptions and the
+  names of their options, in Japanese, English and Czech at once, whatever language is set;
+  case and accents do not matter, and several words must all occur.
+- The hits are listed under the field, each a pill reading "Section › Item" with the section's
+  icon; where the words were found in another language or in a description, that text stands
+  beneath. Headings come first, then rows found by their label, then the rest.
+- A tap on a hit closes the keyboard and the list, unfolds the section, goes to the item and
+  lets it flash in the accent colour for about three seconds. The words stay in the field, and
+  a tap on the field brings the hits back.
+
 ## 0.0.0+017 — 2026-12-12
 
 ### 白い熊 百万瞬間
