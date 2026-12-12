@@ -93,6 +93,14 @@ object Captions {
         if (Shown.time) add(CaptionLine(if (single != null) time(single) else times(first, last), 0.72f, 0.8f, false, SkRole.PAGE_TIME))
     }
 
+    /** From one day to another, both counted from 1970-01-01: "Dec 9 – Dec 12 2026", "9. prosince – 12. prosince 2026", "2026年 12月9日 – 12月12日". */
+    fun span(first: Long, last: Long, locale: Locale): String {
+        val a = first * 86_400_000L
+        val b = last * 86_400_000L
+        val days = if (first == last) date(a, locale) else date(a, locale) + " – " + date(b, locale)
+        return if (japanese(locale)) year(b, locale) + " " + days else days + " " + year(b, locale)
+    }
+
     fun fullDate(taken: Long, locale: Locale): String = at(taken).format(DateTimeFormatter.ofPattern(when (locale.language) {
         "ja" -> "yyyy年M月d日 EEEE"
         "cs" -> "EEEE d. MMMM yyyy"

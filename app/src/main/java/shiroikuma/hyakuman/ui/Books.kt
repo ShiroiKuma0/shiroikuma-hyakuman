@@ -156,6 +156,27 @@ fun DatePickDialog(chosen: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate)
     }
 }
 
+/** A journey's name: empty, and it goes by its dates again. */
+@Composable
+fun NameJourneyDialog(first: Long, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(journeyName(first)) }
+    SkDialog(
+        onDismiss = onDismiss, title = stringResource(R.string.book_rename), icon = Icons.Rounded.Edit,
+        buttons = {
+            SkPill(stringResource(R.string.sk_cancel), onClick = onDismiss)
+            SkPill(stringResource(R.string.sk_ok), main = true) {
+                if (name.isBlank()) AppState.remove("journey_name_$first") else AppState.set("journey_name_$first", name.trim())
+                onDismiss()
+            }
+        },
+    ) {
+        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            SkTextField(name, { name = it }, singleLine = true, hint = stringResource(R.string.book_name_hint))
+            Text(stringResource(R.string.journey_name_note), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = SkUi.size(shiroikuma.hyakuman.sk.SkSize.NOTE_SIZE).sp)
+        }
+    }
+}
+
 @Composable
 fun RenameBookDialog(book: Book, onDismiss: () -> Unit) {
     val context = LocalContext.current

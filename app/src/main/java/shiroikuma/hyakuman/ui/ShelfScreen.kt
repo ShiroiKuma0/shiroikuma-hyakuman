@@ -1,5 +1,11 @@
 package shiroikuma.hyakuman.ui
 
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ViewWeek
+import androidx.compose.material.icons.rounded.VisibilityOff
 import shiroikuma.hyakuman.sk.skIconFrame
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -107,7 +113,9 @@ fun rememberImportActions(): ImportActions {
 fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
     val actions = rememberImportActions()
     var menu by remember { mutableStateOf(false) }
+    var views by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf<Long?>(null) }
     var renaming by remember { mutableStateOf<shiroikuma.hyakuman.data.Book?>(null) }
     var deleting by remember { mutableStateOf<shiroikuma.hyakuman.data.Book?>(null) }
     val photos = Library.photos
@@ -115,6 +123,17 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), color = SkUi.color(SkRole.BAR_TOP_TITLE), fontSize = (SkUi.size(SkSize.HEADING_SIZE) + 2).sp,
                 fontWeight = FontWeight(SkUi.size(SkSize.HEADING_WEIGHT)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // The views over the whole diary, and the search of what was written by hand.
+            Box {
+                Icon(Icons.Rounded.Explore, stringResource(R.string.view_menu), tint = SkUi.color(SkRole.ICON_BUTTON),
+                    modifier = Modifier.skIconFrame().clip(CircleShape).clickable { views = true }.padding(10.dp).size(24.dp))
+                SkMenu(expanded = views, onDismiss = { views = false }) {
+                    SkMenuItem(stringResource(R.string.view_timeline), { views = false; Nav.view = 1 }, icon = Icons.Rounded.BarChart, tint = SkRole.ICON_VIEW, opens = true)
+                    SkMenuItem(stringResource(R.string.view_calendar), { views = false; Nav.view = 2 }, icon = Icons.Rounded.CalendarMonth, tint = SkRole.ICON_VIEW, opens = true)
+                    SkMenuItem(stringResource(R.string.view_years), { views = false; Nav.view = 3 }, icon = Icons.Rounded.ViewWeek, tint = SkRole.ICON_VIEW, opens = true)
+                    SkMenuItem(stringResource(R.string.view_search), { views = false; Nav.view = 4 }, icon = Icons.Rounded.Search, tint = SkRole.ICON_CONTACT, opens = true)
+                }
+            }
             Icon(Icons.Rounded.LibraryAdd, stringResource(R.string.book_new), tint = SkUi.color(SkRole.ICON_BUTTON),
                 modifier = Modifier.skIconFrame().clip(CircleShape).clickable { adding = true }.padding(10.dp).size(24.dp))
             Box {
@@ -130,10 +149,20 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
         }
         // At the very first start the permission is asked for, so that the diary can fill itself.
         val context = LocalContext.current
+        val placePass = shiroikuma.hyakuman.index.Places
+        val askPlaces = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) Work.scope.launch { placePass.readAgain(context.applicationContext) }
+        }
         LaunchedEffect(Library.loaded) {
             if (Library.loaded && !AppState.bool(AppState.PERMISSION_ASKED, false) && AppState.bool(AppState.SCAN_ON_START, true) && !Indexer.allowed(context)) {
                 AppState.set(AppState.PERMISSION_ASKED, true)
+                // Where the photos were taken is asked for in the same breath.
+                AppState.set(AppState.PLACES_ASKED, true)
                 actions.camera()
+            } else if (Library.loaded && !AppState.bool(AppState.PLACES_ASKED, false) && Indexer.allowed(context) && !placePass.allowed(context)) {
+                // A diary that was allowed its photos before the journeys came: once, at a start, it asks where they were taken.
+                AppState.set(AppState.PLACES_ASKED, true)
+                placePass.permission?.let { runCatching { askPlaces.launch(it) } }
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(SkUi.color(SkRole.SHELF_GROUND))) {
@@ -152,18 +181,42 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             // The photos of today's date in other years and this one: a book that stands there only on days that have some.
             val today = remember(Library.revision, java.time.LocalDate.now()) { Library.photosOf(shiroikuma.hyakuman.data.Book.OnThisDay).filter { !it.hidden } }
             val notes = Library.notes
+            // The books the diary puts there by itself; each can be taken off the shelf, and put back on the UI page.
+            val made = rememberShelf()
+            val off = ShelfOff.all()
+            val locale = appLocale()
+            val Book = shiroikuma.hyakuman.data.Book
+            fun dated(day: Long) = Captions.date(day * shiroikuma.hyakuman.diary.Diary.DAY_MS, locale) + " " + Captions.year(day * shiroikuma.hyakuman.diary.Diary.DAY_MS, locale)
+            val own = ArrayList<@Composable () -> Unit>()
+            if (made != null && made.count > 0) {
+                val today1 = made.today
+                if (today1 != null && ShelfOff.TODAY !in off) own += { Cover(stringResource(R.string.book_on_this_day), dated(today1), made.todayPhoto, coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.TODAY, true) }) { openAt(0, today1) } }
+                if (today.isNotEmpty() && ShelfOff.YEARS !in off) own += { Cover(stringResource(R.string.book_years), stringResource(R.string.book_count, today.size), today.last(), coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.YEARS, true) }) { onOpenBook(Book.OnThisDay.id) } }
+                val any = made.any
+                if (any != null && ShelfOff.ANY !in off) own += { Cover(stringResource(R.string.book_any_day), dated(any), made.anyPhoto, coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.ANY, true) }) { openAt(0, any) } }
+                if (ShelfOff.COASTER !in off) own += { Cover(stringResource(R.string.book_coaster), stringResource(R.string.book_count, made.count), made.coaster, coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.COASTER, true) }) { onOpenBook(Book.Coaster.id) } }
+                if (Library.kept.isNotEmpty() && ShelfOff.KEPT !in off) own += { Cover(stringResource(R.string.book_kept), stringResource(R.string.book_pages, Library.kept.size), made.kept, coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.KEPT, true) }) { onOpenBook(Book.KeptPages.id) } }
+                // A sticky note that is on photos has its book, unless one was made of it by hand.
+                if (ShelfOff.NOTES !in off) made.notes.filter { (note, _, _) -> "n$note" !in off && further.none { it.kind == Book.NOTE && it.arg == note.toString() } }.forEach { (note, count, photo) ->
+                    own += { Cover(noteLabel(note), stringResource(R.string.book_count, count), photo, coverWidth, null, null, onOff = { ShelfOff.set("n$note", true) }) { onOpenBook(Book.ofNote(note).id) } }
+                }
+            }
+            val journeys = ArrayList<@Composable () -> Unit>()
+            if (made != null && ShelfOff.JOURNEYS !in off) made.journeys.filter { "j${it.first.first}" !in off }.forEach { (journey, count, photo) ->
+                // A journey that was given a name carries it, with its dates below.
+                val named = journeyName(journey.first)
+                journeys += { Cover(named.ifEmpty { Captions.span(journey.first, journey.last, locale) }, if (named.isEmpty()) stringResource(R.string.book_count, count) else Captions.span(journey.first, journey.last, locale), photo, coverWidth, { naming = journey.first }, null, onOff = { ShelfOff.set("j${journey.first}", true) }) { onOpenBook(Book.ofJourney(journey.first, journey.last).id) } }
+            }
             val books: List<@Composable () -> Unit> = if (!Library.loaded) emptyList() else listOf<@Composable () -> Unit>(
                 { Cover(stringResource(R.string.book_all), stringResource(R.string.book_count, visible), cover, coverWidth, null, null) { if (visible > 0) onOpenBook(0) } },
-            ) + (if (today.isEmpty()) emptyList() else listOf<@Composable () -> Unit>(
-                { Cover(stringResource(R.string.book_on_this_day), stringResource(R.string.book_count, today.size), today.last(), coverWidth, null, null) { onOpenBook(shiroikuma.hyakuman.data.Book.OnThisDay.id) } },
-            )) + further.map { book ->
+            ) + own + further.map { book ->
                 {
                     val own = remember(book.id, book.arg, Library.revision, notes) { Library.photosOf(book).filter { !it.hidden } }
                     Cover(book.name, stringResource(R.string.book_count, own.size), Library.photo(book.cover) ?: own.lastOrNull(), coverWidth, { renaming = book }, { deleting = book }) {
                         if (own.isNotEmpty()) onOpenBook(book.id) else SkToast.show(context.getString(R.string.book_empty))
                     }
                 }
-            }
+            } + journeys
             // Shelves down to the foot of the screen, whether books stand on them or not.
             val shelves = maxOf((books.size + perShelf - 1) / perShelf, kotlin.math.ceil(maxHeight / shelfHeight).toInt(), 2)
             val seam = SkUi.color(SkRole.SHELF_SEAM)
@@ -190,12 +243,15 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
         }
         if (adding) NewBookDialog { adding = false }
         renaming?.let { RenameBookDialog(it) { renaming = null } }
+        naming?.let { NameJourneyDialog(it) { naming = null } }
         deleting?.let { DeleteBookDialog(it) { deleting = null } }
         val exif = Indexer.exifProgress
         val focus = shiroikuma.hyakuman.index.Focus.progress
+        val places = shiroikuma.hyakuman.index.Places.progress
         val status = when {
             Nav.searching -> stringResource(R.string.import_searching)
             exif != null -> stringResource(R.string.exif_progress, exif.first, exif.second)
+            places != null -> stringResource(R.string.place_progress, places.first, places.second)
             focus != null -> stringResource(R.string.focus_progress, focus.first, focus.second)
             else -> null
         }
@@ -260,7 +316,7 @@ private const val COVER_SHAPE = 0.74f
 
 /** A book as it stands on the shelf: its name and how much it holds above, a photo of it below, in a frame. */
 @Composable
-private fun Cover(title: String, count: String, cover: shiroikuma.hyakuman.data.Photo?, width: Dp, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, onClick: () -> Unit) {
+private fun Cover(title: String, count: String, cover: shiroikuma.hyakuman.data.Photo?, width: Dp, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, onOff: (() -> Unit)? = null, onClick: () -> Unit) {
     var held by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
     val frame = SkUi.dp(SkSize.COVER_FRAME)
@@ -268,12 +324,14 @@ private fun Cover(title: String, count: String, cover: shiroikuma.hyakuman.data.
     val shadow = SkUi.color(SkRole.SHELF_SHADOW)
     Column(
         Modifier.width(width).aspectRatio(COVER_SHAPE).shadow(14.dp, shape, ambientColor = shadow, spotColor = shadow).clip(shape).background(SkUi.color(SkRole.COVER_GROUND))
-            .then(if (frame.value > 0f) Modifier.border(frame, SkUi.color(SkRole.COVER_FRAME), shape) else Modifier).combinedClickable(onLongClick = { if (onRename != null) held = true }, onClick = onClick),
+            .then(if (frame.value > 0f) Modifier.border(frame, SkUi.color(SkRole.COVER_FRAME), shape) else Modifier).combinedClickable(onLongClick = { if (onRename != null || onOff != null) held = true }, onClick = onClick),
     ) {
-        // Holding a book that was made by hand: its name, and its end.
+        // Holding a book that was made by hand: its name, and its end. One the diary made can only be taken off the shelf.
         SkMenu(expanded = held, onDismiss = { held = false }) {
-            SkMenuItem(stringResource(R.string.book_rename), { held = false; onRename?.invoke() }, icon = Icons.Rounded.Edit, tint = SkRole.ICON_CONTACT, opens = true)
-            SkMenuItem(stringResource(R.string.book_delete), { held = false; onDelete?.invoke() }, icon = Icons.Rounded.DeleteForever, tint = SkRole.ICON_DELETE, opens = true, destructive = true)
+            if (onRename != null)
+                SkMenuItem(stringResource(R.string.book_rename), { held = false; onRename.invoke() }, icon = Icons.Rounded.Edit, tint = SkRole.ICON_CONTACT, opens = true)
+            if (onDelete != null) SkMenuItem(stringResource(R.string.book_delete), { held = false; onDelete.invoke() }, icon = Icons.Rounded.DeleteForever, tint = SkRole.ICON_DELETE, opens = true, destructive = true)
+            if (onOff != null) SkMenuItem(stringResource(R.string.book_off), { held = false; onOff.invoke() }, icon = Icons.Rounded.VisibilityOff, tint = SkRole.ICON_BLOCK)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = width * 0.08f, vertical = width * 0.07f)) {
             Text(title, color = SkUi.color(SkRole.COVER_TITLE), fontSize = (width.value * 0.15f).sp, lineHeight = (width.value * 0.17f).sp, fontFamily = pageFont(),

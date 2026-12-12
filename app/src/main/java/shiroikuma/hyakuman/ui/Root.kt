@@ -38,6 +38,12 @@ object Nav {
     /** A search for photos is running. */
     var searching by mutableStateOf(false)
 
+    /** The day the open book is to go to, counted from 1970-01-01; the book takes it and sets it back to null. */
+    var bookDay by mutableStateOf<Long?>(null)
+
+    /** A view over the shelf or the book: 0 none, 1 the timeline, 2 the calendar, 3 the years side by side, 4 the search of the notes. */
+    var view by mutableStateOf(0)
+
     /** The page the book was left at, by its key, so that it opens there again. */
     var bookPage: Long? = null
 
@@ -145,9 +151,14 @@ fun Root(onOpenUi: () -> Unit) {
             BackHandler { Nav.viewer = null }
             ViewerScreen(viewer, onOpenUi = onOpenUi) { Nav.viewer = null }
         }
+        Nav.view != 0 -> {
+            BackHandler { Nav.view = 0 }
+            ViewScreen(Nav.view) { Nav.view = 0 }
+        }
         Nav.book -> {
             BackHandler { Nav.book = false }
-            BookScreen(onOpenPhoto = { Nav.viewer = it }, onOpenUi = onOpenUi, onClose = { Nav.book = false })
+            // A book of its own for every id: going from the rollercoaster to the whole diary begins anew.
+            androidx.compose.runtime.key(Nav.bookId) { BookScreen(onOpenPhoto = { Nav.viewer = it }, onOpenUi = onOpenUi, onClose = { Nav.book = false }) }
         }
         else -> ShelfScreen(onOpenBook = { Nav.renew(); Nav.bookPage = null; Nav.bookId = it; Nav.book = true }, onOpenUi = onOpenUi)
     }

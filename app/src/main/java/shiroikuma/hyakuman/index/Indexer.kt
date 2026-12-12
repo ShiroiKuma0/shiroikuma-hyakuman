@@ -30,7 +30,9 @@ object Indexer {
     val permission: String = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
 
     /** Everything that is asked for together: from Android 13 on, videos have a permission of their own. */
-    val permissions: Array<String> = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    val permissions: Array<String> = (if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)) +
+        // And where the photos were taken, which the system hides until it is allowed to tell: the journeys are found from it.
+        listOfNotNull(Places.permission)
 
     /** The last look through the system's index saw its videos too: only then is a video that is missing from it gone. */
     @Volatile
@@ -163,6 +165,8 @@ object Indexer {
      */
     fun exifPass(context: Context) {
         readExif(context)
+        // Then where each was taken, from which the journeys are found.
+        Places.pass(context)
         // Then, at leisure: where the faces are, and what else must stay in sight.
         Focus.pass(context)
         shiroikuma.hyakuman.widget.DiaryWidget.refreshAll(context)

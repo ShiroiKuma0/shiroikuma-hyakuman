@@ -4,6 +4,8 @@
     <!-- The photos are read where they lie. Below Android 13 the storage permission covers them. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- A photo's own coordinates, from which the journeys are found. They stay on the phone. -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <!-- The notice that stays while a diagnostic recording is on. -->

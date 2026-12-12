@@ -91,38 +91,3 @@ fun GuideOverlay(onClose: () -> Unit) {
         }
     }
 }
-
-/** Year and month of every page; a month with several pages opens into its days. A tap goes to the page. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun DateJumpDialog(pages: List<DiaryPage>, onDismiss: () -> Unit, onJump: (Int) -> Unit) {
-    val locale = appLocale()
-    val byDay = BookSettings.current().period == shiroikuma.hyakuman.diary.Period.DAY
-    // Year -> its months in the book's order -> the pages of the month, each as the day it begins on and its index.
-    val years = remember(pages) {
-        val map = LinkedHashMap<Int, LinkedHashMap<Int, ArrayList<Pair<Int, Int>>>>()
-        pages.forEachIndexed { index, page ->
-            val date = Captions.at(page.picks.firstOrNull()?.taken ?: page.start)
-            map.getOrPut(date.year) { LinkedHashMap() }.getOrPut(date.monthValue) { ArrayList() } += Captions.at(page.start).dayOfMonth to index
-        }
-        map
-    }
-    var open by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    SkDialog(onDismiss = onDismiss, title = stringResource(R.string.menu_date), icon = Icons.Rounded.Event, buttons = { SkPill(stringResource(R.string.sk_cancel), onClick = onDismiss) }) {
-        Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-            years.forEach { (year, months) ->
-                Text(Captions.yearOnly(year, locale), color = SkUi.color(SkRole.DIALOG_TITLE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    months.forEach { (month, days) ->
-                        val several = byDay && days.size > 1
-                        SkPill(Captions.monthShort(month, locale), main = open == year to month, opens = several, icon = Icons.Rounded.CalendarMonth, iconTint = SkUi.color(SkRole.ICON_VIEW)) { if (several) open = if (open == year to month) null else year to month else onJump(days.first().second) }
-                    }
-                }
-                val days = open?.takeIf { it.first == year }?.let { months[it.second] }
-                if (days != null) FlowRow(Modifier.padding(top = 6.dp, start = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    days.forEach { (day, index) -> SkPill(day.toString(), icon = Icons.Rounded.Today, iconTint = SkUi.color(SkRole.ICON_VIEW)) { onJump(index) } }
-                }
-            }
-        }
-    }
-}

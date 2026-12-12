@@ -31,6 +31,9 @@ object AppState {
     /** The permission to read photos was asked for at the first start. */
     const val PERMISSION_ASKED = "permission_asked"
 
+    /** The permission to read where photos were taken was asked for at a start. */
+    const val PLACES_ASKED = "places_asked"
+
     /** How long a page takes to fall over, in milliseconds. */
     const val CURL_MILLIS = "curl_millis"
 

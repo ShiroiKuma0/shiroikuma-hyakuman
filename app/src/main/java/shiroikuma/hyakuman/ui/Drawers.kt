@@ -1,5 +1,9 @@
 package shiroikuma.hyakuman.ui
 
+import androidx.compose.material.icons.rounded.Anchor
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -246,13 +250,16 @@ fun HeldStrip(photo: Photo, page: DiaryPage?, close: () -> Unit, onView: () -> U
 
 /** The strip at the foot of a book: what is done with the open page, with the diary, and the way out. */
 @Composable
-fun BookPills(page: DiaryPage?, close: () -> Unit, onDate: () -> Unit, onGuide: () -> Unit, onOpenUi: () -> Unit, onClose: () -> Unit, onSlideshow: () -> Unit, onPdf: () -> Unit, own: Boolean) {
+fun BookPills(page: DiaryPage?, close: () -> Unit, onView: (Int) -> Unit, onStay: (() -> Unit)?, onGuide: () -> Unit, onOpenUi: () -> Unit, onClose: () -> Unit, onSlideshow: () -> Unit, onPdf: () -> Unit, own: Boolean) {
     val context = LocalContext.current
     val actions = rememberImportActions()
     val share = SkUi.color(SkRole.ICON_SHARE)
     val other = SkUi.color(SkRole.ICON_CONTACT)
     Pills {
-        SkPill(stringResource(R.string.menu_date), main = true, opens = true, icon = Icons.Rounded.Event, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onDate() }
+        if (onStay != null) SkPill(stringResource(R.string.menu_stay), main = true, icon = Icons.Rounded.Anchor, iconTint = SkUi.color(SkRole.ICON_CALL)) { close(); onStay() }
+        SkPill(stringResource(R.string.view_timeline), main = onStay == null, opens = true, icon = Icons.Rounded.BarChart, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView(1) }
+        SkPill(stringResource(R.string.view_calendar), opens = true, icon = Icons.Rounded.CalendarMonth, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView(2) }
+        SkPill(stringResource(R.string.view_years), opens = true, icon = Icons.Rounded.ViewWeek, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView(3) }
         if (page != null) PagePills(page, close)
         SkPill(stringResource(R.string.menu_slideshow), icon = Icons.Rounded.Slideshow, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onSlideshow() }
         SkPill(stringResource(R.string.menu_pdf), opens = true, icon = Icons.Rounded.PictureAsPdf, iconTint = share) { close(); onPdf() }

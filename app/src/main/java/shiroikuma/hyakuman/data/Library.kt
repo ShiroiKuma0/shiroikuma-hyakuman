@@ -25,7 +25,13 @@ class Photo(
     val focusX: Float = 0.5f, val focusY: Float = 0.5f,
     /** A video: the diary shows a still of it, with a mark, and another app plays it. */
     val video: Boolean = false,
+    /** Where it was taken, in degrees; NaN where the photo does not say. */
+    val lat: Double = Double.NaN, val lon: Double = Double.NaN,
+    /** Its clock's distance from UTC in minutes; [NO_OFFSET] where the photo does not say. */
+    val offset: Int = NO_OFFSET,
 ) {
+    companion object { const val NO_OFFSET = Int.MIN_VALUE }
+
     /** Width over height as the photo is seen, turned upright. */
     val aspect: Float
         get() {
@@ -53,7 +59,34 @@ class Book(
         const val DIRECTORY = 2
         const val RANGE = 3
         const val ON_THIS_DAY = 4
+
+        /** The pages whose layout was remembered, from every book. */
+        const val KEPT = 5
+
+        /** Everything, its pages in an order drawn by chance. */
+        const val COASTER = 6
         val All = Book(0, "", ALL, "", -1)
+
+        // The books the diary puts on the shelf by itself. They are kept nowhere; their ids are below zero.
+        val Coaster = Book(-4, "", COASTER, "", -1)
+        val KeptPages = Book(-5, "", KEPT, "", -1)
+
+        /** The book of sticky note [note]: -100 and below. */
+        fun ofNote(note: Int) = Book(-100L - note, "", NOTE, note.toString(), -1)
+
+        /** The book of a journey from day [first] to day [last]: its id says both, so that it is found again without a list. */
+        fun ofJourney(first: Long, last: Long) = Book(-(JOURNEY + first * 100_000L + (last - first)), "", RANGE, "$first|$last", -1)
+        private const val JOURNEY = 1_000_000_000_000L
+
+        /** A book the diary made, by its id; null for one made by hand. */
+        fun made(id: Long): Book? = when {
+            id == -1L -> OnThisDay
+            id == Coaster.id -> Coaster
+            id == KeptPages.id -> KeptPages
+            id in -199L..-100L -> ofNote((-100L - id).toInt())
+            id <= -JOURNEY -> (-id - JOURNEY).let { ofJourney(it / 100_000L, it / 100_000L + it % 100_000L) }
+            else -> null
+        }
 
         /** The photos of today's date in every year. It stands on the shelf by itself and is kept nowhere. */
         val OnThisDay = Book(-1, "", ON_THIS_DAY, "", -1)
@@ -97,15 +130,17 @@ object Library {
 
     // By how much the photos' own clocks differed from the phone's, for every hour that has a photo: what tells a
     // video, which has no clock of its own, in which zone it was taken.
+    // Where a photo was taken and what its clock was set to. placed: 0 not looked at yet, 1 looked at.
+    private val PLACE = listOf("lat REAL", "lon REAL", "zone INTEGER", "placed INTEGER NOT NULL DEFAULT 0")
     private const val ZONES = "CREATE TABLE zones (hour INTEGER PRIMARY KEY, shift INTEGER NOT NULL) WITHOUT ROWID"
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, DB, null, 9) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, DB, null, 10) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE photos (id INTEGER PRIMARY KEY AUTOINCREMENT, uri TEXT NOT NULL UNIQUE, dir TEXT NOT NULL, name TEXT NOT NULL, " +
                     "taken INTEGER NOT NULL, exact INTEGER NOT NULL DEFAULT 0, width INTEGER NOT NULL, height INTEGER NOT NULL, rotation INTEGER NOT NULL DEFAULT 0, " +
                     "hidden INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, turn INTEGER NOT NULL DEFAULT 0, " +
-                    "comment TEXT NOT NULL DEFAULT '', focus_x REAL NOT NULL DEFAULT 0.5, focus_y REAL NOT NULL DEFAULT 0.5, video INTEGER NOT NULL DEFAULT 0, focus_set INTEGER NOT NULL DEFAULT 0)"
+                    "comment TEXT NOT NULL DEFAULT '', focus_x REAL NOT NULL DEFAULT 0.5, focus_y REAL NOT NULL DEFAULT 0.5, video INTEGER NOT NULL DEFAULT 0, focus_set INTEGER NOT NULL DEFAULT 0, " + PLACE.joinToString(", ") + ")"
             )
             db.execSQL("CREATE INDEX photos_taken ON photos (taken)")
             // Every address that was offered on the selection screen, taken or not: it is not offered at a start again.
@@ -137,6 +172,7 @@ object Library {
             if (oldVersion in 4..6) db.execSQL("ALTER TABLE kept ADD COLUMN aspects TEXT NOT NULL DEFAULT ''")
             if (oldVersion in 4..7) db.execSQL("ALTER TABLE kept ADD COLUMN style INTEGER NOT NULL DEFAULT 0")
             if (oldVersion < 9) db.execSQL(ZONES)
+            if (oldVersion < 10) PLACE.forEach { db.execSQL("ALTER TABLE photos ADD COLUMN $it") }
         }
     }
 
@@ -208,7 +244,7 @@ object Library {
     }
 
     /** The book with [id]; the one that holds everything when there is none. */
-    fun book(id: Long): Book = if (id == Book.OnThisDay.id) Book.OnThisDay else books.firstOrNull { it.id == id } ?: Book.All
+    fun book(id: Long): Book = Book.made(id) ?: books.firstOrNull { it.id == id } ?: Book.All
 
     /** Sets how a book is read; -1 lets it follow the diary. */
     fun setBookReading(context: Context, id: Long, period: Int, newest: Int) {
@@ -390,6 +426,13 @@ object Library {
     /** The photos of [book], oldest first. */
     fun photosOf(book: Book): List<Photo> {
         if (book.kind == Book.ALL) return photos
+        if (book.kind == Book.ON_THIS_DAY) {
+            // Today's date in every year, and in a year without photos on it the last day before it that has some.
+            val list = photos
+            val days = list.filter { !it.hidden }.mapTo(HashSet()) { Math.floorDiv(it.taken, shiroikuma.hyakuman.diary.Diary.DAY_MS) }
+            val wanted = shiroikuma.hyakuman.diary.Wander.yearDays(days, java.time.LocalDate.now()).mapTo(HashSet()) { it.second }
+            return list.filter { Math.floorDiv(it.taken, shiroikuma.hyakuman.diary.Diary.DAY_MS) in wanted }
+        }
         val today = java.time.LocalDate.now()
         val marked = notes
         return photos.filter { shiroikuma.hyakuman.diary.BookRule.holds(book.kind, book.arg, it.dir, it.taken, marked[it.id].orEmpty(), today.monthValue, today.dayOfMonth) }
@@ -440,10 +483,11 @@ object Library {
     /** Reads the index. Call off the main thread. */
     fun load(context: Context) {
         val list = ArrayList<Photo>()
-        db(context).rawQuery("SELECT id, uri, dir, name, taken, exact, width, height, rotation, hidden, pinned, turn, comment, focus_x, focus_y, video FROM photos ORDER BY taken, id", null).use { c ->
+        db(context).rawQuery("SELECT id, uri, dir, name, taken, exact, width, height, rotation, hidden, pinned, turn, comment, focus_x, focus_y, video, lat, lon, zone FROM photos ORDER BY taken, id", null).use { c ->
             while (c.moveToNext()) {
                 list += Photo(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getLong(4), c.getInt(5) != 0,
-                    c.getInt(6), c.getInt(7), c.getInt(8), c.getInt(9) != 0, c.getInt(10) != 0, c.getInt(11), c.getString(12).orEmpty(), c.getFloat(13), c.getFloat(14), c.getInt(15) != 0)
+                    c.getInt(6), c.getInt(7), c.getInt(8), c.getInt(9) != 0, c.getInt(10) != 0, c.getInt(11), c.getString(12).orEmpty(), c.getFloat(13), c.getFloat(14), c.getInt(15) != 0,
+                    if (c.isNull(16)) Double.NaN else c.getDouble(16), if (c.isNull(17)) Double.NaN else c.getDouble(17), if (c.isNull(18)) Photo.NO_OFFSET else c.getInt(18))
             }
         }
         loadNotes(context)
@@ -625,6 +669,33 @@ object Library {
         val ids = ArrayList<Long>()
         db(context).rawQuery("SELECT id FROM photos WHERE focus_set = 0 AND video = 0", null).use { c -> while (c.moveToNext()) ids += c.getLong(0) }
         return ids.mapNotNull { photo(it) }
+    }
+
+    /** The photos whose place was not read yet. */
+    fun unplaced(context: Context): List<Photo> {
+        val ids = ArrayList<Long>()
+        db(context).rawQuery("SELECT id FROM photos WHERE placed = 0", null).use { c -> while (c.moveToNext()) ids += c.getLong(0) }
+        return ids.mapNotNull { photo(it) }
+    }
+
+    class Place(val id: Long, val lat: Double?, val lon: Double?, val offset: Int?)
+
+    fun storePlaces(context: Context, batch: List<Place>) {
+        if (batch.isEmpty()) return
+        val db = db(context)
+        db.beginTransaction()
+        try {
+            batch.forEach { db.update("photos", ContentValues().apply { put("lat", it.lat); put("lon", it.lon); put("zone", it.offset); put("placed", 1) }, "id = ?", arrayOf(it.id.toString())) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        load(context)
+    }
+
+    /** The photos of the system's index that gave no coordinates are read again: the system hides them until it is allowed to tell. */
+    fun placeAgain(context: Context) {
+        db(context).execSQL("UPDATE photos SET placed = 0 WHERE lat IS NULL AND uri LIKE 'content://media/%'")
     }
 
     class Point(val id: Long, val x: Float, val y: Float)

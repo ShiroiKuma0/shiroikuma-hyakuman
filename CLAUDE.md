@@ -47,12 +47,12 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
 | package | holds |
 | --- | --- |
 | `layout` | the page generator: a seeded random tree of splits; pure Kotlin, unit-tested |
-| `diary` | days, weeks, the random pick, the order of a book; which photos a book holds, how a remembered page finds its photos, how a restored index is matched (`BookRule`, `IndexMerge`); pure Kotlin, unit-tested |
+| `diary` | days, weeks, the random pick, the order of a book; the day a book opens at when the diary chooses, and the journeys (`Wander`, `Journeys`); which photos a book holds, how a remembered page finds its photos, how a restored index is matched (`BookRule`, `IndexMerge`); pure Kotlin, unit-tested |
 | `data` | `Library`: the diary's index (SQLite, `diary.db`) mirrored in memory. Photos are never copied |
-| `index` | `Indexer`: finding photos and videos in the system's index and in a picked directory; the EXIF pass. `Focus`: the pass that finds faces and what stands out |
+| `index` | `Indexer`: finding photos and videos in the system's index and in a picked directory; the EXIF pass. `Focus`: the pass that finds faces and what stands out. `Places`: the pass that reads where a photo was taken and its clock's zone |
 | `crop` | `Saliency`: where the eye goes in a picture; pure Kotlin, unit-tested |
 | `widget` | the home-screen widget |
-| `ui` | bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
+| `ui` | bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the books the diary puts on the shelf by itself (`Wander`), the timeline, calendar, years side by side and search of the notes (`Views`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
 | `sk` | the theme: colour roles, sizes, fonts, pills, switches, dialogs, menus, rows, the UI page, Export / Import, app language (from 白い熊 時間) |
 | `diag` | diagnostics: the index trace and the work trace (faces, widget, PDF, page pictures, backup), each behind a switch that is off by default |
 

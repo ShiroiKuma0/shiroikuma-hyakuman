@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased
+
+### 白い熊 百万瞬間
+
+The diary chooses the day, and new ways to look at it (`0.1.0+000`):
+
+- "On this day", a book that is always on the shelf: it opens the whole diary at today's date
+  in an earlier year, one of them by chance. Its cover shows a photo of the day it will open
+  at, and the date.
+- The book that holds today's date in every year, a page for each, is now called "On this day,
+  year by year".
+- Both are there on every day (`0.1.0+001`): a year without photos on today's date gives the
+  last day before it that has some — this year too, so the book no longer waits for today's
+  first photo.
+- "Any day": opens the whole diary at a day drawn by chance, shown on its cover.
+- "Rollercoaster": the whole diary with its pages in an order drawn by chance — every swipe
+  forward goes to another day, a swipe back to where one came from, and no day comes twice.
+  "Stay here" in the book's strip goes on from the open day in the ordinary order.
+- "Remembered pages": the pages whose layout was remembered, from every book, as one book.
+- Every sticky note that is on photos has its book by itself, unless one was made of it by hand.
+- "Journeys": a book for every run of days away from home. A photo counts as taken away when
+  it lies further from home than a set distance, or — without coordinates — when its clock was
+  set to another time zone than home's. Home is Prague until it is set on the UI page.
+- A journey can be given a name by holding its book: "Rename". Its cover then shows the name
+  with the dates below; left empty, it goes by its dates again (`0.1.0+004`).
+- Each of these books can be taken off the shelf by holding it; the UI page's "Bookshelf" has
+  a switch for every kind, and puts the ones taken off singly back.
+- Where a photo was taken and what its clock was set to are read from the photo once and kept
+  in the index (`diary.db` version 10). The coordinates of photos in the system's index are
+  hidden by Android until the app is allowed to read them. The app asks for that once at a
+  start — with the photos themselves at the first start — and the UI page can ask again; when
+  it is allowed, the photos that gave no coordinates are read again (`0.1.0+002`).
+- The pill that reads the places says that it is reading and how many photos have coordinates,
+  and its row says whether Android allows them: where Android grants them together with the
+  photos, nothing is asked and the pill seemed to do nothing (`0.1.0+003`).
+- "Timeline": the months of the diary as bars of how many photos they hold, with the sticky
+  notes on them as dots; a tap on a month shows its days, a tap on a day goes to it.
+- "Calendar": month after month as a grid of days, a photo in every day that has some.
+- "Years side by side": one date in every year that has photos on it, a photo for each year.
+- The three views open from the shelf, where they look at the whole diary, and from a book's
+  strip, where they look at that book and turn it to the day. They take the place of "Go to a
+  date".
+- "Search the notes", on the shelf: finds what was written by hand — the notes of pages and
+  the comments of photos — and opens the diary at the day.
+
 ## 0.0.1+001 — 2026-12-12
 
 ### 白い熊 百万瞬間

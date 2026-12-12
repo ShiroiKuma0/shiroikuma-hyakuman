@@ -45,7 +45,19 @@ import androidx.compose.material.icons.rounded.CalendarViewMonth
 import androidx.compose.material.icons.rounded.CalendarViewWeek
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Today
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Attractions
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SocialDistance
 import shiroikuma.hyakuman.R
+import shiroikuma.hyakuman.sk.SkToast
+import shiroikuma.hyakuman.data.Library
 import shiroikuma.hyakuman.index.Indexer
 import shiroikuma.hyakuman.sk.ActionRow
 import shiroikuma.hyakuman.sk.NumberRow
@@ -119,6 +131,96 @@ internal fun PageShown() {
     row(Shown.TIME, R.string.set_show_time, Icons.Rounded.Schedule)
     row(Shown.COUNT, R.string.set_show_count, Icons.Rounded.GridView, R.string.set_show_count_note)
     row(Shown.NOTE, R.string.set_show_note, Icons.AutoMirrored.Rounded.Notes)
+}
+
+/** What the search finds of [ShelfBooks]. */
+internal val shelfRows = listOf(
+    skRow(R.string.book_on_this_day, R.string.set_shelf_today_note), skRow(R.string.book_years, R.string.set_shelf_years_note), skRow(R.string.book_any_day, R.string.set_shelf_any_note),
+    skRow(R.string.book_coaster, R.string.set_shelf_coaster_note), skRow(R.string.book_kept, R.string.set_shelf_kept_note), skRow(R.string.set_shelf_notes, R.string.set_shelf_notes_note),
+    skRow(R.string.set_shelf_journeys, R.string.set_shelf_journeys_note), skRow(R.string.set_shelf_back, R.string.set_shelf_back_note),
+    skRow(R.string.set_home, R.string.set_home_note, R.string.set_home_zone, R.string.set_home_lat, R.string.set_home_lon), skRow(R.string.set_home_radius), skRow(R.string.set_places, R.string.set_places_note),
+)
+
+/**
+ * The UI page's "Bookshelf" begins with the books the diary puts there by itself — a switch for
+ * each kind — and with where home is, from which the journeys are told.
+ */
+@Composable
+internal fun ShelfBooks() {
+    val context = LocalContext.current
+    val off = ShelfOff.all()
+    shiroikuma.hyakuman.sk.SubHeader(stringResource(R.string.sk_ui_sub_shelf_books))
+    @Composable
+    fun row(key: String, title: Int, note: Int, icon: ImageVector) =
+        ToggleRow(stringResource(title), key !in off, description = stringResource(note), level = 2, icon = icon) { ShelfOff.set(key, !it) }
+    row(ShelfOff.TODAY, R.string.book_on_this_day, R.string.set_shelf_today_note, Icons.Rounded.Today)
+    row(ShelfOff.YEARS, R.string.book_years, R.string.set_shelf_years_note, Icons.Rounded.CalendarViewMonth)
+    row(ShelfOff.ANY, R.string.book_any_day, R.string.set_shelf_any_note, Icons.Rounded.Casino)
+    row(ShelfOff.COASTER, R.string.book_coaster, R.string.set_shelf_coaster_note, Icons.Rounded.Attractions)
+    row(ShelfOff.KEPT, R.string.book_kept, R.string.set_shelf_kept_note, Icons.Rounded.Bookmarks)
+    row(ShelfOff.NOTES, R.string.set_shelf_notes, R.string.set_shelf_notes_note, Icons.AutoMirrored.Rounded.Notes)
+    row(ShelfOff.JOURNEYS, R.string.set_shelf_journeys, R.string.set_shelf_journeys_note, Icons.Rounded.Flight)
+    ActionRow(stringResource(R.string.set_shelf_back), Icons.Rounded.RestartAlt, SkRole.ICON_CALL, description = stringResource(R.string.set_shelf_back_note), level = 2) { ShelfOff.putBack() }
+
+    shiroikuma.hyakuman.sk.SubHeader(stringResource(R.string.sk_ui_sub_home))
+    var open by remember { mutableStateOf(false) }
+    ActionRow(stringResource(R.string.set_home), Icons.Rounded.Home, description = stringResource(R.string.set_home_note) + "\n" + Home.zone + " · " + String.format(java.util.Locale.ROOT, "%.4f, %.4f", Home.lat, Home.lon),
+        level = 2, opens = true) { open = true }
+    val km = stringResource(R.string.set_home_radius_value)
+    NumberRow(stringResource(R.string.set_home_radius), Home.radius, 50, 10, 500, 10, text = { String.format(km, it) }, level = 2, icon = Icons.Rounded.SocialDistance,
+        onReset = { AppState.remove(Home.RADIUS) }) { AppState.set(Home.RADIUS, it) }
+    // The system hides a photo's coordinates until it is allowed to tell them; then the photos are read again.
+    val placed = remember(Library.revision) { Library.photos.count { !it.lat.isNaN() } }
+    val pass = shiroikuma.hyakuman.index.Places
+    // Says what it does and what came of it: on most phones Android allows the coordinates together with the photos, without asking, and the reading itself shows nothing.
+    fun readNow() {
+        val app = context.applicationContext
+        SkToast.show(app.getString(R.string.set_places_reading))
+        Work.scope.launch {
+            pass.readAgain(app)
+            SkToast.show(app.getString(R.string.set_places_count, Library.photos.count { !it.lat.isNaN() }, Library.photos.size), long = true)
+        }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) readNow() else SkToast.show(context.getString(R.string.set_places_denied), long = true)
+    }
+    val allowed = pass.allowed(context)
+    ActionRow(stringResource(R.string.set_places), Icons.Rounded.MyLocation, SkRole.ICON_SHARE,
+        description = stringResource(R.string.set_places_note) + "\n" + stringResource(if (allowed) R.string.set_places_allowed else R.string.set_places_hidden) + "\n" + stringResource(R.string.set_places_count, placed, Library.photos.size), level = 2) {
+        val permission = pass.permission
+        if (permission != null && !pass.allowed(context)) ask.launch(permission) else readNow()
+    }
+    if (open) {
+        var zone by remember { mutableStateOf(Home.zone) }
+        var lat by remember { mutableStateOf(Home.lat.toString()) }
+        var lon by remember { mutableStateOf(Home.lon.toString()) }
+        var wrong by remember { mutableStateOf(false) }
+        SkDialog(onDismiss = { open = false }, title = stringResource(R.string.set_home), icon = Icons.Rounded.Home,
+            buttons = {
+                SkPill(stringResource(R.string.sk_cancel)) { open = false }
+                SkPill(stringResource(R.string.sk_ok), main = true) {
+                    val a = lat.trim().replace(',', '.').toDoubleOrNull()
+                    val o = lon.trim().replace(',', '.').toDoubleOrNull()
+                    if (a == null || o == null || a !in -90.0..90.0 || o !in -180.0..180.0 || runCatching { java.time.ZoneId.of(zone.trim()) }.isFailure) wrong = true
+                    else { AppState.set(Home.ZONE, zone.trim()); AppState.set(Home.LAT, a.toString()); AppState.set(Home.LON, o.toString()); open = false }
+                }
+            }) {
+            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                if (wrong) Text(stringResource(R.string.set_home_bad), color = SkUi.color(SkRole.TEXT_UNSET), fontSize = noteSp())
+                Text(stringResource(R.string.set_home_zone), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+                SkTextField(zone, { zone = it }, singleLine = true)
+                Text(stringResource(R.string.set_home_lat), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+                SkTextField(lat, { lat = it }, singleLine = true)
+                Text(stringResource(R.string.set_home_lon), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+                SkTextField(lon, { lon = it }, singleLine = true)
+                // The middle of where the photos were taken: half of them lie north of it, half east.
+                SkPill(stringResource(R.string.set_home_most), fillWidth = true, icon = Icons.Rounded.MyLocation, iconTint = SkUi.color(SkRole.ICON_SHARE)) {
+                    val with = Library.photos.filter { !it.lat.isNaN() && !it.lon.isNaN() }
+                    if (with.isNotEmpty()) { lat = with.map { it.lat }.sorted()[with.size / 2].toString(); lon = with.map { it.lon }.sorted()[with.size / 2].toString() }
+                }
+            }
+        }
+    }
 }
 
 /** What the search finds of [PaperSetting]. */
