@@ -49,7 +49,7 @@ object PageRenderer {
         val box = Nav.pageBox[page.key] ?: run {
             val metrics = context.resources.displayMetrics
             val gapPx = SkUi.dp(SkSize.PAGE_GAP).value * metrics.density
-            val headingPx = if (page.heading) SkUi.size(SkSize.PAGE_MONTH_SIZE) * 1.05f * metrics.density * context.resources.configuration.fontScale else 0f
+            val headingPx = if (page.heading && Shown.heading) SkUi.size(SkSize.PAGE_MONTH_SIZE) * 1.05f * metrics.density * context.resources.configuration.fontScale else 0f
             androidx.compose.ui.unit.IntSize((whole.width - gapPx).roundToInt(), (whole.height - headingPx - gapPx).roundToInt())
         }
         if (whole.width <= 0 || whole.height <= 0 || box.width <= 0 || box.height <= 0) return null
@@ -79,16 +79,25 @@ object PageRenderer {
         }
 
         // The month heading, as MonthHeading draws it.
-        if (page.heading && page.picks.isNotEmpty() && boxTop > gap) {
+        if (page.heading && Shown.heading && page.picks.isNotEmpty() && boxTop > gap) {
             val taken = page.picks.first().taken
             val size = SkUi.size(SkSize.PAGE_MONTH_SIZE) * sp
             val headingHeight = boxTop - gap / 2
             val numberHeight = size * 1.05f
+            if (locale.language != "ja") {
+                // The name large and the year beside it, on one base line.
+                val top = (headingHeight - numberHeight) / 2
+                val nameWidth = write(Captions.monthName(taken, locale), 12 * dp, top, numberHeight, size * 0.8f, SkRole.PAGE_MONTH_NAME, 900)
+                val base = text.fontMetrics.let { top + (numberHeight - (it.descent - it.ascent)) / 2 - it.ascent }
+                text.textSize = size * 0.4f; text.typeface = weighted(font, 400); text.color = SkUi.argb(SkRole.PAGE_YEAR)
+                canvas.drawText(Captions.year(taken, locale), 12 * dp + nameWidth + 10 * dp, base, text)
+            } else {
             val numberWidth = write(Captions.monthNumber(taken), 12 * dp, (headingHeight - numberHeight) / 2, numberHeight, size, SkRole.PAGE_MONTH_NUMBER, 900)
             val x = 12 * dp + numberWidth + 8 * dp
             val top = (headingHeight - size * 0.83f) / 2
             write(Captions.monthName(taken, locale), x, top, size * 0.55f, size * 0.5f, SkRole.PAGE_MONTH_NAME, 700)
             write(Captions.year(taken, locale), x, top + size * 0.55f, size * 0.28f, size * 0.24f, SkRole.PAGE_YEAR, 400)
+            }
         }
 
         val shape = ((box.width.toFloat() / box.height) * 100).roundToInt() / 100f
@@ -127,12 +136,22 @@ object PageRenderer {
         val c = layout.caption
         val cell = RectF(boxLeft + c.x * boxW + gap / 2, boxTop + c.y * boxH + gap / 2, boxLeft + (c.x + c.w) * boxW - gap / 2, boxTop + (c.y + c.h) * boxH - gap / 2)
         val period = BookSettings.current().period
-        val note = Library.dayNotes[period.ordinal to page.key].orEmpty().replace('\n', ' ')
-        val scale = min(cell.width() / (210 * dp), cell.height() / ((if (note.isEmpty()) 132 else 170) * dp)).coerceIn(0.4f, if (page.plain) 1f else 2.6f)
-        val date = SkUi.size(SkSize.PAGE_DATE_SIZE) * scale * sp
+        val note = if (Shown.note) Library.dayNotes[period.ordinal to page.key].orEmpty().replace('\n', ' ') else ""
+        val room = min(cell.width() / (210 * dp), cell.height() / ((if (note.isEmpty()) 132 else 170) * dp)).coerceIn(0.4f, if (page.plain) 1f else 2.6f)
         val first = page.shots.first().taken
         val last = page.shots.last().taken
-        val counted = page.picks.size < page.shots.size
+        val lines = if (period == Period.DAY) Captions.dayLines(page.start, first, last, page.picks.singleOrNull()?.taken, locale) else emptyList()
+        val day = Shown.day
+        // Never more than the words have room for, as the page does it: the letters are measured at scale 1.
+        fun wide(s: String, size: Float, weight: Int): Float { text.textSize = size; text.typeface = weighted(font, weight); return text.measureText(s) }
+        val unit = SkUi.size(SkSize.PAGE_DATE_SIZE) * sp
+        val number = if (period == Period.DAY && day) wide(Captions.dayNumber(page.start), unit * 1.9f, 900) else 0f
+        val widest = lines.maxOfOrNull { wide(it.text, unit * it.size, if (it.bold) 700 else 400) } ?: 0f
+        val need = number + widest + (if (number > 0 && widest > 0) 8 * dp else 0f) + 22 * dp
+        val scale = if (period == Period.DAY && need * room > cell.width()) (cell.width() / need).coerceAtLeast(0.2f) else room
+        val date = unit * scale
+        val counted = page.picks.size < page.shots.size && Shown.count
+        val timeBelow = period == Period.NONE && Shown.time
         // The page's note on two lines at most, as the page shows it; what does not fit ends in "…".
         val noteLines = ArrayList<String>()
         if (note.isNotEmpty()) {
@@ -147,21 +166,18 @@ object PageRenderer {
                 noteLines += if (second < rest.length) rest.substring(0, (second - 1).coerceAtLeast(0)).trimEnd() + "…" else rest
             }
         }
-        val single = if (period != Period.DAY) null else page.picks.singleOrNull()?.taken?.let { Captions.time(it) } ?: Captions.times(first, last)
-        val headHeight = if (period == Period.DAY) date * (if (single != null) 2.3f else 1.95f) else date * 1.2f
-        val total = headHeight + (if (period != Period.WEEK && single == null) date * 0.8f else 0f) + (if (counted) date * 0.64f else 0f) + noteLines.size * date * 0.62f
+        val sideHeight = lines.sumOf { (date * it.height).toDouble() }.toFloat()
+        val headHeight = if (period == Period.DAY) max(if (day) date * 1.95f else 0f, if (lines.isEmpty()) 0f else sideHeight + date * 0.06f) else if (day) date * 1.2f else 0f
+        val total = headHeight + (if (timeBelow) date * 0.8f else 0f) + (if (counted) date * 0.64f else 0f) + noteLines.size * date * 0.62f
         val x = cell.left + 10 * scale * dp
         var y = cell.top + (cell.height() - total) / 2
         canvas.save()
         canvas.clipRect(cell)
         if (period == Period.DAY) {
-            val w = write(Captions.dayNumber(page.start), x, y, headHeight, date * 1.9f, SkRole.PAGE_DATE, 900)
-            val beside = x + w + 8 * scale * dp
-            val top = y + (headHeight - date * (if (single != null) 2.24f else 1.44f)) / 2
-            if (single != null) write(single, beside, top + date * 1.44f, date * 0.8f, date * 0.72f, SkRole.PAGE_TIME, 400)
-            write(Captions.weekday(page.start, locale), beside, top, date * 0.8f, date * 0.72f, SkRole.PAGE_WEEKDAY, 700)
-            write(Captions.monthYear(page.start, locale), beside, top + date * 0.8f, date * 0.64f, date * 0.56f, SkRole.PAGE_WEEKDAY, 400)
-        } else {
+            val beside = if (day) x + write(Captions.dayNumber(page.start), x, y, headHeight, date * 1.9f, SkRole.PAGE_DATE, 900) + 8 * scale * dp else x
+            var top = y + (headHeight - sideHeight) / 2
+            lines.forEach { line -> write(line.text, beside, top, date * line.height, date * line.size, line.role, if (line.bold) 700 else 400); top += date * line.height }
+        } else if (day) {
             val words = when {
                 period == Period.WEEK -> Captions.date(page.start, locale) + " – " + Captions.date(page.start + 6 * Diary.DAY_MS, locale)
                 Captions.date(first, locale) == Captions.date(last, locale) -> Captions.date(first, locale)
@@ -170,7 +186,7 @@ object PageRenderer {
             write(words, x, y, headHeight, date * 1.1f, SkRole.PAGE_DATE, 700)
         }
         y += headHeight
-        if (period != Period.WEEK && single == null) { write(Captions.times(first, last), x, y, date * 0.8f, date * 0.72f, SkRole.PAGE_TIME, 400); y += date * 0.8f }
+        if (timeBelow) { write(Captions.times(first, last), x, y, date * 0.8f, date * 0.72f, SkRole.PAGE_TIME, 400); y += date * 0.8f }
         if (counted) { write(context.getString(R.string.page_shown_of, page.picks.size, page.shots.size), x, y, date * 0.64f, date * 0.48f, SkRole.PAGE_COUNT, 400, Typeface.DEFAULT); y += date * 0.64f }
         noteLines.forEach { line -> write(line, x, y, date * 0.62f, date * 0.52f, SkRole.PAGE_NOTE, 400); y += date * 0.62f }
         canvas.restore()

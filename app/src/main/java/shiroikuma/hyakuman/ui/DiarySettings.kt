@@ -39,6 +39,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CalendarViewMonth
+import androidx.compose.material.icons.rounded.CalendarViewWeek
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Today
 import shiroikuma.hyakuman.R
 import shiroikuma.hyakuman.index.Indexer
 import shiroikuma.hyakuman.sk.ActionRow
@@ -91,6 +97,29 @@ internal val importRows = listOf(
     skRow(R.string.import_from_camera),
     skRow(R.string.import_from_directory),
 )
+
+/** What the search finds of [PageShown]. */
+internal val pageShownRows = listOf(
+    skRow(R.string.set_show_heading, R.string.set_show_heading_note), skRow(R.string.set_show_day), skRow(R.string.set_show_weekday), skRow(R.string.set_show_month),
+    skRow(R.string.set_show_year), skRow(R.string.set_show_time), skRow(R.string.set_show_count, R.string.set_show_count_note), skRow(R.string.set_show_note),
+)
+
+/** The UI page's "Pages" begins with what a page shows of its day: a switch for every part, all on at first. */
+@Composable
+internal fun PageShown() {
+    shiroikuma.hyakuman.sk.SubHeader(stringResource(R.string.sk_ui_sub_shown))
+    @Composable
+    fun row(key: String, title: Int, icon: ImageVector, note: Int? = null) =
+        ToggleRow(stringResource(title), AppState.bool(key, true), description = note?.let { stringResource(it) }, level = 2, icon = icon) { AppState.set(key, it) }
+    row(Shown.HEADING, R.string.set_show_heading, Icons.Rounded.CalendarMonth, R.string.set_show_heading_note)
+    row(Shown.DAY, R.string.set_show_day, Icons.Rounded.Today)
+    row(Shown.WEEKDAY, R.string.set_show_weekday, Icons.Rounded.CalendarViewWeek)
+    row(Shown.MONTH, R.string.set_show_month, Icons.Rounded.CalendarViewMonth)
+    row(Shown.YEAR, R.string.set_show_year, Icons.Rounded.Event)
+    row(Shown.TIME, R.string.set_show_time, Icons.Rounded.Schedule)
+    row(Shown.COUNT, R.string.set_show_count, Icons.Rounded.GridView, R.string.set_show_count_note)
+    row(Shown.NOTE, R.string.set_show_note, Icons.AutoMirrored.Rounded.Notes)
+}
 
 /** What the search finds of [PaperSetting]. */
 internal val paperRows = listOf(skRow(R.string.set_paper, R.string.set_paper_black, R.string.set_paper_white, R.string.set_paper_whole, R.string.set_paper_note))

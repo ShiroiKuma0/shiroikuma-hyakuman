@@ -427,6 +427,17 @@
     <string name="set_videos">Videos too</string>
     <string name="set_videos_note">A video is shown as a still with a play mark; another app plays it.</string>
     <string name="set_slide_seconds">The slideshow rests on a page for</string>
+    <string name="sk_ui_sub_shown">Shown on a page</string>
+    <string name="set_show_heading">Show the month heading</string>
+    <string name="set_show_heading_note">The month in large letters at the head of a page: where a month begins, and on about one page in four.</string>
+    <string name="set_show_day">Show the day</string>
+    <string name="set_show_weekday">Show the weekday</string>
+    <string name="set_show_month">Show the month</string>
+    <string name="set_show_year">Show the year</string>
+    <string name="set_show_time">Show the time</string>
+    <string name="set_show_count">Show the photo count</string>
+    <string name="set_show_count_note">How many of the day\'s photos the page shows, where it does not show all.</string>
+    <string name="set_show_note">Show the note of the page</string>
     <string name="set_slide_seconds_value">%1$d s</string>
     <string name="focus_progress">Looking for faces in the photos: %1$d / %2$d</string>
     <string name="set_faces">Keep faces in frame</string>

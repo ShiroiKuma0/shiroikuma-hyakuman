@@ -422,6 +422,17 @@
     <string name="set_videos">動画も取り込む</string>
     <string name="set_videos_note">動画は再生マーク付きの静止画として表示され、再生は他のアプリで行います。</string>
     <string name="set_slide_seconds">スライドショーの1ページの表示時間</string>
+    <string name="sk_ui_sub_shown">ページに表示するもの</string>
+    <string name="set_show_heading">月の見出しを表示</string>
+    <string name="set_show_heading_note">ページの上に大きく書かれる月。月の初めのページと、およそ4ページに1ページに出ます。</string>
+    <string name="set_show_day">日を表示</string>
+    <string name="set_show_weekday">曜日を表示</string>
+    <string name="set_show_month">月を表示</string>
+    <string name="set_show_year">年を表示</string>
+    <string name="set_show_time">時刻を表示</string>
+    <string name="set_show_count">写真の枚数を表示</string>
+    <string name="set_show_count_note">その日の写真のうち何枚をページに載せているか。全てを載せていない時だけ出ます。</string>
+    <string name="set_show_note">ページのメモを表示</string>
     <string name="set_slide_seconds_value">%1$d秒</string>
     <string name="focus_progress">写真の中の顔を探しています：%1$d / %2$d</string>
     <string name="set_faces">顔が切れないようにする</string>

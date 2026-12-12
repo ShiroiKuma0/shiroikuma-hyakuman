@@ -292,7 +292,7 @@ fun DiaryPageView(page: DiaryPage, modifier: Modifier = Modifier, active: Boolea
     val locale = appLocale()
     val gap = SkUi.dp(SkSize.PAGE_GAP)
     Column(modifier) {
-        if (page.heading) MonthHeading(page.picks.first().taken, locale)
+        if (page.heading && Shown.heading) MonthHeading(page.picks.first().taken, locale)
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(gap / 2).clipToBounds()) {
             val density = LocalDensity.current
             val w = constraints.maxWidth
@@ -328,11 +328,19 @@ fun DiaryPageView(page: DiaryPage, modifier: Modifier = Modifier, active: Boolea
     }
 }
 
-/** "12 December 2026": the month's number large, its name and the year beside it. */
+/** The month over a page: "December 2026", the name large and the year beside it; in Japanese the month's number large, "12月" and the year beside it. */
 @Composable
 private fun MonthHeading(taken: Long, locale: java.util.Locale) {
     val size = SkUi.size(SkSize.PAGE_MONTH_SIZE)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Only Japanese writes a month as a number, "12月". Elsewhere a large 12 before the name reads as the twelfth day, so the name stands large alone.
+        if (locale.language != "ja") {
+            Text(Captions.monthName(taken, locale), color = SkUi.color(SkRole.PAGE_MONTH_NAME), fontSize = (size * 0.8f).sp, lineHeight = (size * 1.05f).sp, fontWeight = FontWeight.Black,
+                fontFamily = pageFont(), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+            Text(Captions.year(taken, locale), color = SkUi.color(SkRole.PAGE_YEAR), fontSize = (size * 0.4f).sp, fontFamily = pageFont(), maxLines = 1, softWrap = false,
+                modifier = Modifier.padding(start = 10.dp).alignByBaseline())
+            return@Row
+        }
         Text(Captions.monthNumber(taken), color = SkUi.color(SkRole.PAGE_MONTH_NUMBER), fontSize = size.sp, lineHeight = (size * 1.05f).sp, fontWeight = FontWeight.Black,
             fontFamily = pageFont(), maxLines = 1)
         Column(Modifier.padding(start = 8.dp)) {
@@ -343,17 +351,53 @@ private fun MonthHeading(taken: Long, locale: java.util.Locale) {
     }
 }
 
+/**
+ * The scale at which the caption of a day fits into [width], [room] at most: the day's number, the
+ * widest line beside it and the room at both edges. The letters are measured in the very style
+ * they are written in — the theme's text style spaces its letters, and that spacing does not
+ * shrink with the letters, so the width is measured again at every step instead of reckoned.
+ */
+@Composable
+private fun dayFit(start: Long, first: Long, last: Long, single: Long?, locale: java.util.Locale, room: Float, width: androidx.compose.ui.unit.Dp): Float {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = androidx.compose.material3.LocalTextStyle.current
+    val unit = SkUi.size(SkSize.PAGE_DATE_SIZE)
+    val font = pageFont()
+    val lines = Captions.dayLines(start, first, last, single, locale)
+    val day = if (Shown.day) Captions.dayNumber(start) else ""
+    val density = LocalDensity.current
+    return remember(day, lines.map { it.text }, unit, font, style, density.density, density.fontScale, room, width) {
+        fun wide(text: String, size: Float, weight: FontWeight) =
+            measurer.measure(text, style.merge(androidx.compose.ui.text.TextStyle(fontSize = size.sp, fontWeight = weight, fontFamily = font)), maxLines = 1, softWrap = false).size.width
+        fun need(scale: Float): Float {
+            val date = unit * scale
+            val number = if (day.isEmpty()) 0 else wide(day, date * 1.9f, FontWeight.Black)
+            val beside = lines.maxOfOrNull { wide(it.text, date * it.size, if (it.bold) FontWeight.Bold else FontWeight.Normal) } ?: 0
+            return number + beside + with(density) { ((if (number > 0 && beside > 0) 8 else 0) * scale + 20 * scale + 2).dp.toPx() }
+        }
+        val have = with(density) { width.toPx() }
+        var scale = room
+        repeat(6) { val n = need(scale); if (n > have) scale = (scale * have / n * 0.98f).coerceAtLeast(0.15f) }
+        scale
+    }
+}
+
 /** The caption of a page: the day large with its weekday and month beside it, the hours of its photos, and how many of the day's photos it shows. */
 @Composable
 private fun Caption(page: DiaryPage, locale: java.util.Locale, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier) {
         // A narrow or low cell gets smaller letters instead of cut ones.
         val period = BookSettings.current().period
-        val note = Library.dayNotes[period.ordinal to page.key].orEmpty()
+        val note = if (Shown.note) Library.dayNotes[period.ordinal to page.key].orEmpty() else ""
         // The letters fill the room the caption has: a page that gives it much gets a large date.
-        val scale = (minOf(maxWidth / 210.dp, maxHeight / (if (note.isEmpty()) 132.dp else 170.dp))).coerceIn(0.4f, if (page.plain) 1f else 2.6f)
-        CaptionText(page.start, page.shots.first().taken, page.shots.last().taken, page.picks.size, page.shots.size, period, locale, scale,
-            note = note, single = page.picks.singleOrNull()?.taken, modifier = Modifier.fillMaxSize().padding(horizontal = (10 * scale).dp, vertical = (2 * scale).dp))
+        val room = (minOf(maxWidth / 210.dp, maxHeight / (if (note.isEmpty()) 132.dp else 170.dp))).coerceIn(0.4f, if (page.plain) 1f else 2.6f)
+        // And never more than its words have room for: a long month or weekday makes the letters smaller, not cut.
+        val single = page.picks.singleOrNull()?.taken
+        val first = page.shots.first().taken
+        val last = page.shots.last().taken
+        val scale = if (period == Period.DAY) dayFit(page.start, first, last, single, locale, room, maxWidth) else room
+        CaptionText(page.start, first, last, page.picks.size, page.shots.size, period, locale, scale,
+            note = note, single = single, modifier = Modifier.fillMaxSize().padding(horizontal = (10 * scale).dp, vertical = (2 * scale).dp))
     }
 }
 
@@ -366,14 +410,15 @@ private fun CaptionText(start: Long, first: Long, last: Long, shown: Int, all: I
     Column(modifier, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
         if (period == Period.DAY) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(Captions.dayNumber(start), color = SkUi.color(SkRole.PAGE_DATE), fontSize = (date * 1.9f).sp, lineHeight = (date * 1.95f).sp, fontWeight = FontWeight.Black, fontFamily = font, maxLines = 1, softWrap = false)
-                Column(Modifier.padding(start = (8 * scale).dp)) {
-                    Text(Captions.weekday(start, locale), color = SkUi.color(SkRole.PAGE_WEEKDAY), fontSize = (date * 0.72f).sp, lineHeight = (date * 0.8f).sp, fontWeight = FontWeight.Bold, fontFamily = font, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                    Text(Captions.monthYear(start, locale), color = SkUi.color(SkRole.PAGE_WEEKDAY), fontSize = (date * 0.56f).sp, lineHeight = (date * 0.64f).sp, fontFamily = font, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                    if (beside) Text(if (single != null) Captions.time(single) else Captions.times(first, last), color = SkUi.color(SkRole.PAGE_TIME), fontSize = (date * 0.72f).sp, lineHeight = (date * 0.8f).sp, fontFamily = font, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                if (Shown.day) Text(Captions.dayNumber(start), color = SkUi.color(SkRole.PAGE_DATE), fontSize = (date * 1.9f).sp, lineHeight = (date * 1.95f).sp, fontWeight = FontWeight.Black, fontFamily = font, maxLines = 1, softWrap = false,
+                    modifier = Modifier.padding(end = (8 * scale).dp))
+                Column {
+                    Captions.dayLines(start, first, last, single, locale).forEach { line ->
+                        Text(line.text, color = SkUi.color(line.role), fontSize = (date * line.size).sp, lineHeight = (date * line.height).sp, fontWeight = if (line.bold) FontWeight.Bold else null, fontFamily = font, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    }
                 }
             }
-        } else {
+        } else if (Shown.day) {
             val text = when {
                 period == Period.WEEK -> Captions.date(start, locale) + " – " + Captions.date(start + 6 * Diary.DAY_MS, locale)
                 Captions.date(first, locale) == Captions.date(last, locale) -> Captions.date(first, locale)
@@ -381,14 +426,14 @@ private fun CaptionText(start: Long, first: Long, last: Long, shown: Int, all: I
             }
             Text(text, color = SkUi.color(SkRole.PAGE_DATE), fontSize = (date * 1.1f).sp, lineHeight = (date * 1.2f).sp, fontWeight = FontWeight.Bold, fontFamily = font, maxLines = 2, overflow = TextOverflow.Clip)
         }
-        if (period != Period.WEEK && !beside) {
+        if (period != Period.WEEK && !beside && Shown.time) {
             Text(Captions.times(first, last), color = SkUi.color(SkRole.PAGE_TIME), fontSize = (date * 0.72f).sp, lineHeight = (date * 0.8f).sp, fontFamily = font, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         }
-        if (shown < all) {
+        if (shown < all && Shown.count) {
             Text(stringResource(R.string.page_shown_of, shown, all), color = SkUi.color(SkRole.PAGE_COUNT), fontSize = (date * 0.48f).sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         }
         // What was written to the page by hand.
-        if (note.isNotEmpty()) {
+        if (note.isNotEmpty() && Shown.note) {
             Text(note, color = SkUi.color(SkRole.PAGE_NOTE), fontSize = (date * 0.52f).sp, lineHeight = (date * 0.62f).sp, fontFamily = font, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = (3 * scale).dp))
         }
@@ -401,7 +446,7 @@ fun PagePreview() {
     val locale = appLocale()
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxWidth().background(SkUi.color(SkRole.PAGE_GROUND))) {
-        MonthHeading(now, locale)
+        if (Shown.heading) MonthHeading(now, locale)
         Row(Modifier.fillMaxWidth().height(132.dp).padding(SkUi.dp(SkSize.PAGE_GAP))) {
             Box(Modifier.weight(1f).fillMaxSize().padding(SkUi.dp(SkSize.PAGE_GAP) / 2).background(SkUi.color(SkRole.PAGE_PLACEHOLDER)))
             CaptionText(now, now - 43 * 60_000L, now, 5, 12, Period.DAY, locale, 0.8f, Modifier.weight(1.4f).fillMaxSize().padding(horizontal = 8.dp))
