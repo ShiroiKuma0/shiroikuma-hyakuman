@@ -4,6 +4,9 @@
     <string name="sk_cancel">Zrušit</string>
     <string name="sk_back">Zpět</string>
     <string name="sk_ui_app_settings">Nastavení aplikace</string>
+    <string name="sk_ui_search_hint">Hledat na této stránce</string>
+    <string name="sk_ui_search_clear">Vymazat hledání</string>
+    <string name="sk_ui_search_none">Nic nenalezeno.</string>
     <string name="sk_ui_close">Zavřít</string>
     <string name="sk_ui_section_open">Rozbaleno</string>
     <string name="sk_ui_section_folded">Sbaleno</string>

@@ -78,9 +78,9 @@ internal fun RowIcon(icon: ImageVector, tint: Color, textSp: Int = SkUi.size(SkS
 internal fun rowIconGutter(): Dp = with(LocalDensity.current) { maxOf((SkUi.size(SkSize.LABEL_SIZE) * 1.25f).sp.toDp(), 18.dp) } * 1.5f
 
 @Composable
-private fun RowBox(level: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun RowBox(level: Int, modifier: Modifier = Modifier, find: String? = null, content: @Composable () -> Unit) {
     val pad = SkUi.dp(SkSize.ROW_PADDING)
-    Box(modifier.fillMaxWidth().padding(start = skIndent(level), end = SK_EDGE, top = pad, bottom = pad)) { content() }
+    Box(modifier.fillMaxWidth().skFound(find).padding(start = skIndent(level), end = SK_EDGE, top = pad, bottom = pad)) { content() }
 }
 
 /** A sub-heading inside a section: bold, underlined as wide as its words, one step in. */
@@ -101,8 +101,8 @@ internal fun RowNote(text: String, level: Int = 1, warn: Boolean = false) {
 
 /** The explained block: a 2 dp dim-gold rule down the left edge of a row and its description. */
 @Composable
-private fun Ruled(level: Int, content: @Composable () -> Unit) {
-    RowBox(level) {
+private fun Ruled(level: Int, find: String? = null, content: @Composable () -> Unit) {
+    RowBox(level, find = find) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(Modifier.width(2.dp).fillMaxHeight().background(SkUi.color(SkRole.ROW_RULE)))
             Spacer(Modifier.width(10.dp))
@@ -114,7 +114,8 @@ private fun Ruled(level: Int, content: @Composable () -> Unit) {
 /**
  * A row that does something when tapped: an outlined pill as wide as its label, with its
  * explanation beneath in dim gold, aligned with the label. [main] is the main action of its
- * section; [opens] adds the › of a row that leads to a screen, a picker or the browser.
+ * section; [opens] adds the › of a row that leads to a screen, a picker or the browser. [find] is
+ * what the page's search knows the row by where that is not its whole title; null keeps it out.
  */
 @Composable
 internal fun ActionRow(
@@ -128,6 +129,7 @@ internal fun ActionRow(
     opens: Boolean = false,
     destructive: Boolean = false,
     enabled: Boolean = true,
+    find: String? = title,
     onClick: () -> Unit,
 ) {
     val pill = @Composable {
@@ -135,8 +137,8 @@ internal fun ActionRow(
             SkPill(title, main = main, opens = opens, icon = icon, iconTint = SkUi.color(if (destructive) SkRole.PILL_DESTRUCTIVE else tint), destructive = destructive, enabled = enabled, onClick = onClick)
         }
     }
-    if (description == null) RowBox(level) { pill() }
-    else Ruled(level) {
+    if (description == null) RowBox(level, find = find) { pill() }
+    else Ruled(level, find) {
         pill()
         Text(description, color = SkUi.color(if (descriptionWarns) SkRole.TEXT_UNSET else SkRole.TEXT_NOTE), fontSize = noteSp(),
             modifier = Modifier.padding(start = 16.dp + rowIconGutter(), top = 3.dp))
@@ -154,8 +156,8 @@ internal fun ToggleRow(title: String, checked: Boolean, description: String? = n
             SkSwitch(checked, null)
         }
     }
-    if (description == null) RowBox(level) { row() }
-    else Ruled(level) {
+    if (description == null) RowBox(level, find = title) { row() }
+    else Ruled(level, title) {
         row()
         Text(description, color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp(), modifier = Modifier.padding(start = rowIconGutter()))
     }
@@ -164,7 +166,7 @@ internal fun ToggleRow(title: String, checked: Boolean, description: String? = n
 /** A value read off the page, not pressed: a label and its value. */
 @Composable
 internal fun ValueRow(title: String, value: String, level: Int = 1, icon: ImageVector, tint: SkRole = SkRole.ICON_VIEW) {
-    RowBox(level) {
+    RowBox(level, find = title) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon(icon, SkUi.color(tint))
             Text(title, color = SkUi.color(SkRole.LIST_PRIMARY), fontSize = labelSp(), modifier = Modifier.weight(1f))
@@ -220,8 +222,8 @@ internal fun NumberRow(
             )
         }
     }
-    if (description == null) RowBox(level) { row() }
-    else Ruled(level) {
+    if (description == null) RowBox(level, find = title) { row() }
+    else Ruled(level, title) {
         row()
         Text(description, color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp(), modifier = Modifier.padding(start = rowIconGutter()))
     }
@@ -232,7 +234,7 @@ internal fun NumberRow(
 internal fun ColorRow(role: SkRole, level: Int = 2) {
     var picking by remember { mutableStateOf(false) }
     val own = role.group == SkGroup.SECTION_ICONS || role.key.startsWith("icon_")
-    RowBox(level, Modifier.clickable { picking = true }) {
+    RowBox(level, Modifier.clickable { picking = true }, find = stringResource(role.label)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon(Icons.Rounded.Palette, if (own) SkUi.color(role) else SkUi.color(SkRole.ICON_VIEW))
             Text(stringResource(role.label), color = SkUi.color(SkRole.LIST_PRIMARY), fontSize = labelSp(), modifier = Modifier.weight(1f).padding(end = 8.dp))
@@ -252,7 +254,7 @@ internal fun FontRow(font: SkFont, level: Int = 2) {
     val id = SkUi.font(font)
     val revision = SkUi.fontRevision
     val family = remember(id, revision) { SkFonts.family(context, id) }
-    RowBox(level, Modifier.clickable { picking = true }) {
+    RowBox(level, Modifier.clickable { picking = true }, find = stringResource(font.label)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon(Icons.Rounded.TextFields, SkUi.color(SkRole.ICON_VIEW))
             Text(stringResource(font.label), color = SkUi.color(SkRole.LIST_PRIMARY), fontSize = labelSp(), modifier = Modifier.weight(1f).padding(end = 8.dp))

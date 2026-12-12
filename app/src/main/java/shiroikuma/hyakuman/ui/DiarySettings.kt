@@ -50,12 +50,13 @@ import shiroikuma.hyakuman.sk.SkRole
 import shiroikuma.hyakuman.sk.SkUi
 import shiroikuma.hyakuman.sk.ToggleRow
 import shiroikuma.hyakuman.sk.noteSp
+import shiroikuma.hyakuman.sk.skRow
 
 /** A choice of one among few: every option a full-width pill, the chosen one the thick one. */
 @Composable
 internal fun ChoiceRow(title: Int, options: List<Int>, chosen: Int, icon: ImageVector, description: String? = null, level: Int = 1, onChoose: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    ActionRow(stringResource(R.string.choice_row, stringResource(title), stringResource(options[chosen.coerceIn(options.indices)])), icon, description = description, level = level, opens = true) { open = true }
+    ActionRow(stringResource(R.string.choice_row, stringResource(title), stringResource(options[chosen.coerceIn(options.indices)])), icon, description = description, level = level, opens = true, find = stringResource(title)) { open = true }
     if (open) {
         SkDialog(onDismiss = { open = false }, title = stringResource(title), icon = icon, buttons = { SkPill(stringResource(R.string.sk_cancel)) { open = false } }) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -66,6 +67,33 @@ internal fun ChoiceRow(title: Int, options: List<Int>, chosen: Int, icon: ImageV
         }
     }
 }
+
+/** What the UI page's search finds in "Diary": every row of [DiarySettings], with its description and options. */
+internal val diaryRows = listOf(
+    skRow(R.string.set_period, R.string.set_period_day, R.string.set_period_week, R.string.set_period_none, R.string.set_period_note),
+    skRow(R.string.set_order, R.string.set_order_newest, R.string.set_order_oldest),
+    skRow(R.string.set_max_photos, R.string.set_max_photos_note),
+    skRow(R.string.set_day_start, R.string.set_day_start_note),
+    skRow(R.string.set_curl, R.string.set_curl_note),
+    skRow(R.string.set_curl_millis, R.string.set_curl_millis_note),
+    skRow(R.string.set_sound),
+    skRow(R.string.set_faces, R.string.set_faces_note),
+    skRow(R.string.set_slide_seconds),
+    skRow(R.string.set_save_dir, R.string.set_save_dir_note),
+)
+
+/** What the search finds in "Finding photos": every row of [ImportSettings]. */
+internal val importRows = listOf(
+    skRow(R.string.set_scan_on_start, R.string.set_scan_on_start_note),
+    skRow(R.string.set_no_screenshots, R.string.set_no_screenshots_note),
+    skRow(R.string.set_videos, R.string.set_videos_note),
+    skRow(R.string.set_excluded_dirs, R.string.set_excluded_dirs_note),
+    skRow(R.string.import_from_camera),
+    skRow(R.string.import_from_directory),
+)
+
+/** What the search finds of [PaperSetting]. */
+internal val paperRows = listOf(skRow(R.string.set_paper, R.string.set_paper_black, R.string.set_paper_white, R.string.set_paper_whole, R.string.set_paper_note))
 
 /** The UI page's "Diary" section: how the book is cut into pages and how they are turned. */
 @Composable

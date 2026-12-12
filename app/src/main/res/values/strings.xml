@@ -9,6 +9,9 @@
     <string name="sk_cancel">Cancel</string>
     <string name="sk_back">Back</string>
     <string name="sk_ui_app_settings">App settings</string>
+    <string name="sk_ui_search_hint">Search this page</string>
+    <string name="sk_ui_search_clear">Clear the search</string>
+    <string name="sk_ui_search_none">Nothing found.</string>
     <string name="sk_ui_close">Close</string>
     <string name="sk_ui_section_open">Open</string>
     <string name="sk_ui_section_folded">Folded</string>

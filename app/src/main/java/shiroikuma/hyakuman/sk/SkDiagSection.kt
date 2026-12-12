@@ -33,6 +33,17 @@ import kotlinx.coroutines.withContext
 import shiroikuma.hyakuman.R
 import shiroikuma.hyakuman.diag.Diag
 
+/** What the UI page's search finds in "Diagnostics": every row of [DiagSection]. */
+internal val diagRows = listOf(
+    skRow(R.string.sk_diag_index, R.string.sk_diag_index_note),
+    skRow(R.string.sk_diag_work, R.string.sk_diag_work_note),
+    skRow(R.string.sk_diag_stored),
+    skRow(R.string.sk_diag_keep),
+    skRow(R.string.sk_diag_export, R.string.sk_diag_export_note),
+    skRow(R.string.sk_diag_share, R.string.sk_diag_share_note),
+    skRow(R.string.sk_diag_purge, R.string.sk_diag_purge_note),
+)
+
 /**
  * Diagnostics: what the app records, what it has recorded, and what is done with it. Every
  * recording has a switch of its own, off by default, in a sub-section by theme above "Recorded

@@ -39,6 +39,23 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Dashboard
@@ -107,7 +124,12 @@ import shiroikuma.hyakuman.R
  * A section of the page: its title, icon and colour sit together, so that a heading and its chip
  * cannot drift apart. The colour is one of the seven section-icon roles, by what the section is.
  */
-private class PageSection(val key: String, val title: Int, val icon: ImageVector, val tint: SkRole, val preview: (@Composable () -> Unit)? = null, val content: @Composable () -> Unit)
+private class PageSection(
+    val key: String, val title: Int, val icon: ImageVector, val tint: SkRole, val preview: (@Composable () -> Unit)? = null,
+    /** What the search finds here: the rows, and what else leads to the heading. */
+    val rows: List<SkRow> = emptyList(), val words: List<Int> = emptyList(),
+    val content: @Composable () -> Unit,
+)
 
 /**
  * The sections in the stored order. One this build has gained goes to the end of a stored order,
@@ -140,31 +162,69 @@ fun SkUiScreen(onBack: () -> Unit, onOpenAppSettings: (() -> Unit)?) {
 
     // The default order: no two neighbours share a colour.
     val sections = listOf(
-        PageSection("language", R.string.sk_ui_sec_language, Icons.Rounded.Language, SkRole.SEC_WORDS) { LanguageSection() },
-        PageSection("foundation", R.string.sk_ui_sec_foundation, Icons.Rounded.Palette, SkRole.SEC_BASE, preview = { FoundationPreview() }) { shiroikuma.hyakuman.ui.PaperSetting(); GroupSection(SkGroup.FOUNDATION) },
-        PageSection("buttons", R.string.sk_ui_sec_buttons, Icons.Rounded.SmartButton, SkRole.SEC_CONTROLS, preview = { ButtonsPreview() }) { GroupSection(SkGroup.BUTTONS) },
-        PageSection("text", R.string.sk_ui_sec_text, Icons.Rounded.TextFields, SkRole.SEC_WORDS, preview = { TextPreview() }) {
+        PageSection("language", R.string.sk_ui_sec_language, Icons.Rounded.Language, SkRole.SEC_WORDS, words = listOf(R.string.sk_ui_lang_note, R.string.sk_ui_lang_system)) { LanguageSection() },
+        PageSection("foundation", R.string.sk_ui_sec_foundation, Icons.Rounded.Palette, SkRole.SEC_BASE, preview = { FoundationPreview() }, rows = shiroikuma.hyakuman.ui.paperRows + skGroupRows(SkGroup.FOUNDATION)) { shiroikuma.hyakuman.ui.PaperSetting(); GroupSection(SkGroup.FOUNDATION) },
+        PageSection("buttons", R.string.sk_ui_sec_buttons, Icons.Rounded.SmartButton, SkRole.SEC_CONTROLS, preview = { ButtonsPreview() }, rows = skGroupRows(SkGroup.BUTTONS)) { GroupSection(SkGroup.BUTTONS) },
+        PageSection("text", R.string.sk_ui_sec_text, Icons.Rounded.TextFields, SkRole.SEC_WORDS, preview = { TextPreview() }, rows = skGroupRows(SkGroup.TEXT, listOf(SkFont.TEXT, SkFont.HEADING))) {
             GroupSection(SkGroup.TEXT, listOf(SkFont.TEXT, SkFont.HEADING))
         },
-        PageSection("switches", R.string.sk_ui_sec_switches, Icons.Rounded.ToggleOn, SkRole.SEC_CONTROLS, preview = { SwitchesPreview() }) { GroupSection(SkGroup.SWITCHES) },
-        PageSection("dialogs", R.string.sk_ui_sec_dialogs, Icons.Rounded.WebAsset, SkRole.SEC_REACH, preview = { DialogPreview() }) { GroupSection(SkGroup.DIALOGS) },
-        PageSection("lists", R.string.sk_ui_sec_lists, Icons.AutoMirrored.Rounded.ViewList, SkRole.SEC_FRAME, preview = { ListsPreview() }) { GroupSection(SkGroup.LISTS) },
-        PageSection("menus", R.string.sk_ui_sec_menus, Icons.Rounded.Menu, SkRole.SEC_REACH, preview = { MenuPreview() }) { GroupSection(SkGroup.MENUS) },
-        PageSection("bars", R.string.sk_ui_sec_bars, Icons.Rounded.CallToAction, SkRole.SEC_FRAME, preview = { BarsPreview() }) { GroupSection(SkGroup.BARS) },
-        PageSection("toasts", R.string.sk_ui_sec_toasts, Icons.Rounded.Notifications, SkRole.SEC_FLASH, preview = { ToastPreview() }) { GroupSection(SkGroup.TOASTS) },
-        PageSection("diary", R.string.sk_ui_sec_diary, Icons.Rounded.AutoStories, SkRole.SEC_BASE) { shiroikuma.hyakuman.ui.DiarySettings() },
-        PageSection("import", R.string.sk_ui_sec_import, Icons.Rounded.AddPhotoAlternate, SkRole.SEC_REACH) { shiroikuma.hyakuman.ui.ImportSettings() },
-        PageSection("pages", R.string.sk_ui_sec_pages, Icons.Rounded.Dashboard, SkRole.SEC_FRAME, preview = { shiroikuma.hyakuman.ui.PagePreview() }) { GroupSection(SkGroup.PAGES, listOf(SkFont.PAGE)) },
-        PageSection("shelf", R.string.sk_ui_sec_shelf, Icons.Rounded.CollectionsBookmark, SkRole.SEC_BASE) { GroupSection(SkGroup.SHELF) },
-        PageSection("viewer", R.string.sk_ui_sec_viewer, Icons.Rounded.Photo, SkRole.SEC_FRAME) { GroupSection(SkGroup.VIEWER) },
-        PageSection("notes", R.string.sk_ui_sec_notes, Icons.Rounded.Label, SkRole.SEC_WORDS) { shiroikuma.hyakuman.ui.NoteNames(); GroupSection(SkGroup.NOTES) },
-        PageSection("diagnostics", R.string.sk_ui_sec_diag, Icons.Rounded.BugReport, SkRole.SEC_WARN) { DiagSection() },
-        PageSection("section_icons", R.string.sk_ui_sec_section_icons, Icons.Rounded.Category, SkRole.SEC_BASE, preview = { SectionIconsPreview() }) { GroupSection(SkGroup.SECTION_ICONS) },
-        PageSection("backup", R.string.sk_ui_sec_backup, Icons.Rounded.ImportExport, SkRole.SEC_REACH) { BackupSection() },
-        PageSection("maintenance", R.string.sk_ui_sec_maintenance, Icons.Rounded.Build, SkRole.SEC_WARN) { MaintenanceSection() },
+        PageSection("switches", R.string.sk_ui_sec_switches, Icons.Rounded.ToggleOn, SkRole.SEC_CONTROLS, preview = { SwitchesPreview() }, rows = skGroupRows(SkGroup.SWITCHES)) { GroupSection(SkGroup.SWITCHES) },
+        PageSection("dialogs", R.string.sk_ui_sec_dialogs, Icons.Rounded.WebAsset, SkRole.SEC_REACH, preview = { DialogPreview() }, rows = skGroupRows(SkGroup.DIALOGS)) { GroupSection(SkGroup.DIALOGS) },
+        PageSection("lists", R.string.sk_ui_sec_lists, Icons.AutoMirrored.Rounded.ViewList, SkRole.SEC_FRAME, preview = { ListsPreview() }, rows = skGroupRows(SkGroup.LISTS)) { GroupSection(SkGroup.LISTS) },
+        PageSection("menus", R.string.sk_ui_sec_menus, Icons.Rounded.Menu, SkRole.SEC_REACH, preview = { MenuPreview() }, rows = skGroupRows(SkGroup.MENUS)) { GroupSection(SkGroup.MENUS) },
+        PageSection("bars", R.string.sk_ui_sec_bars, Icons.Rounded.CallToAction, SkRole.SEC_FRAME, preview = { BarsPreview() }, rows = skGroupRows(SkGroup.BARS)) { GroupSection(SkGroup.BARS) },
+        PageSection("toasts", R.string.sk_ui_sec_toasts, Icons.Rounded.Notifications, SkRole.SEC_FLASH, preview = { ToastPreview() }, rows = skGroupRows(SkGroup.TOASTS)) { GroupSection(SkGroup.TOASTS) },
+        PageSection("diary", R.string.sk_ui_sec_diary, Icons.Rounded.AutoStories, SkRole.SEC_BASE, rows = shiroikuma.hyakuman.ui.diaryRows) { shiroikuma.hyakuman.ui.DiarySettings() },
+        PageSection("import", R.string.sk_ui_sec_import, Icons.Rounded.AddPhotoAlternate, SkRole.SEC_REACH, rows = shiroikuma.hyakuman.ui.importRows) { shiroikuma.hyakuman.ui.ImportSettings() },
+        PageSection("pages", R.string.sk_ui_sec_pages, Icons.Rounded.Dashboard, SkRole.SEC_FRAME, preview = { shiroikuma.hyakuman.ui.PagePreview() }, rows = skGroupRows(SkGroup.PAGES, listOf(SkFont.PAGE))) { GroupSection(SkGroup.PAGES, listOf(SkFont.PAGE)) },
+        PageSection("shelf", R.string.sk_ui_sec_shelf, Icons.Rounded.CollectionsBookmark, SkRole.SEC_BASE, rows = skGroupRows(SkGroup.SHELF)) { GroupSection(SkGroup.SHELF) },
+        PageSection("viewer", R.string.sk_ui_sec_viewer, Icons.Rounded.Photo, SkRole.SEC_FRAME, rows = skGroupRows(SkGroup.VIEWER)) { GroupSection(SkGroup.VIEWER) },
+        PageSection("notes", R.string.sk_ui_sec_notes, Icons.Rounded.Label, SkRole.SEC_WORDS, rows = skGroupRows(SkGroup.NOTES), words = listOf(R.string.sk_ui_sub_note_names, R.string.note_name_title)) { shiroikuma.hyakuman.ui.NoteNames(); GroupSection(SkGroup.NOTES) },
+        PageSection("diagnostics", R.string.sk_ui_sec_diag, Icons.Rounded.BugReport, SkRole.SEC_WARN, rows = diagRows) { DiagSection() },
+        PageSection("section_icons", R.string.sk_ui_sec_section_icons, Icons.Rounded.Category, SkRole.SEC_BASE, preview = { SectionIconsPreview() }, rows = skGroupRows(SkGroup.SECTION_ICONS)) { GroupSection(SkGroup.SECTION_ICONS) },
+        PageSection("backup", R.string.sk_ui_sec_backup, Icons.Rounded.ImportExport, SkRole.SEC_REACH, rows = listOf(skRow(R.string.sk_backup_open)), words = listOf(R.string.sk_backup_intro)) { BackupSection() },
+        PageSection("maintenance", R.string.sk_ui_sec_maintenance, Icons.Rounded.Build, SkRole.SEC_WARN, rows = listOf(
+            skRow(R.string.sk_ui_reset_order, R.string.sk_ui_reset_order_note), skRow(R.string.sk_ui_reset_colours, R.string.sk_ui_reset_colours_note),
+            skRow(R.string.sk_ui_reset_all, R.string.sk_ui_reset_all_note))) { MaintenanceSection() },
     )
     val inOrder = ordered(sections, SkUi.sectionOrder)
 
+    // The search: the index is read once, off the main thread; a tapped hit is gone to below.
+    var query by rememberSaveable { mutableStateOf("") }
+    var listing by remember { mutableStateOf(false) }
+    val jump = remember { SkJump() }
+    val focus = LocalFocusManager.current
+    val index by produceState<SkSearchIndex?>(null) {
+        val told = sections.map { SkSearchSection(it.key, it.title, it.words, it.rows) }
+        value = withContext(Dispatchers.Default) { SkSearchIndex(context, told) }
+    }
+    val words = LocalContext.current.resources
+    val hits = remember(query, index, inOrder.map { it.key }) {
+        val place = inOrder.withIndex().associate { it.value.key to it.index }
+        index?.search(query) { words.getString(it) }.orEmpty().let { found ->
+            // Headings first, then labels, then the rest; within each the order the page has now.
+            found.withIndex().sortedWith(compareBy({ it.value.rank }, { place[it.value.section] ?: 0 }, { it.index })).map { it.value }
+        }
+    }
+    var viewTop by remember { mutableStateOf(0) }
+    val margin = with(LocalDensity.current) { 96.dp.roundToPx() }
+    LaunchedEffect(jump.target) {
+        val target = jump.target ?: return@LaunchedEffect
+        SkUi.setSectionOpen(target.section, true)
+        // The item says where it stands once its section is drawn. One that is not there now — a
+        // row shown only at times — leaves the page at its section's heading.
+        val seen = withTimeoutOrNull(1500) { snapshotFlow { jump.top }.filterNotNull().first() }
+        if (seen == null) { scroll.animateScrollTo(listTop + (headerTops[target.section] ?: 0)); jump.done(target); return@LaunchedEffect }
+        // More than once: the unfolded section's preview takes its room above the rows only after the first move.
+        repeat(4) {
+            val by = (jump.top ?: return@LaunchedEffect) - viewTop - margin
+            if (kotlin.math.abs(by) > 4) scroll.animateScrollBy(by.toFloat())
+            withFrameNanos { }
+            withFrameNanos { }
+        }
+    }
+
+    CompositionLocalProvider(LocalSkJump provides jump) {
     Column(Modifier.fillMaxSize().background(SkUi.color(SkRole.GROUND))) {
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.sk_back), tint = SkUi.color(SkRole.ICON_BUTTON),
@@ -188,11 +248,34 @@ fun SkUiScreen(onBack: () -> Unit, onOpenAppSettings: (() -> Unit)?) {
             }
             SkDivider()
         }
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        Column(Modifier.fillMaxSize().onGloballyPositioned { viewTop = it.positionInRoot().y.toInt() }.verticalScroll(scroll)) {
             // The link to the app's own settings: the first element, the thick pill. Only where there is such a screen.
             if (onOpenAppSettings != null) {
                 Box(Modifier.padding(start = SK_EDGE, end = SK_EDGE, top = 2.dp, bottom = 4.dp)) {
                     SkPill(stringResource(R.string.sk_ui_app_settings), main = true, opens = true, icon = Icons.Rounded.Settings, iconTint = SkUi.color(SkRole.ICON_VIEW), onClick = onOpenAppSettings)
+                }
+            }
+            SearchField(query, onChange = { query = it; listing = true }, onFocus = { listing = true })
+            if (listing && query.isNotBlank()) {
+                Column(Modifier.padding(start = SK_EDGE, end = SK_EDGE, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (hits.isEmpty() && index != null) Text(stringResource(R.string.sk_ui_search_none), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+                    val byKey = inOrder.associateBy { it.key }
+                    hits.forEach { hit ->
+                        val section = byKey[hit.section] ?: return@forEach
+                        val item = hit.label?.let { stringResource(it) }
+                        SkPill(
+                            if (item == null) stringResource(hit.title) else stringResource(hit.title) + " › " + item,
+                            fillWidth = true, opens = true, icon = section.icon, iconTint = SkUi.color(section.tint),
+                        ) {
+                            focus.clearFocus()
+                            listing = false
+                            jump.go(hit.section, item ?: SK_FOUND_HEADING)
+                        }
+                        hit.note?.let {
+                            Text(it, color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp(), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 16.dp + rowIconGutter(), bottom = 2.dp))
+                        }
+                    }
                 }
             }
             ChipIndex(
@@ -207,16 +290,36 @@ fun SkUiScreen(onBack: () -> Unit, onOpenAppSettings: (() -> Unit)?) {
             Column(Modifier.onGloballyPositioned { listTop = it.positionInParent().y.toInt() }) {
                 inOrder.forEach { section ->
                     key(section.key) {
-                        val open = section.key in SkUi.openSections
-                        SectionHeader(
-                            stringResource(section.title), section.icon, SkUi.color(section.tint), open,
-                            Modifier.onGloballyPositioned { headerTops[section.key] = it.positionInParent().y.toInt() },
-                        ) { SkUi.setSectionOpen(section.key, !open) }
-                        if (open) section.content()
+                        CompositionLocalProvider(LocalSkSection provides section.key) {
+                            val open = section.key in SkUi.openSections
+                            SectionHeader(
+                                stringResource(section.title), section.icon, SkUi.color(section.tint), open,
+                                Modifier.onGloballyPositioned { headerTops[section.key] = it.positionInParent().y.toInt() }.skFound(SK_FOUND_HEADING),
+                            ) { SkUi.setSectionOpen(section.key, !open) }
+                            if (open) section.content()
+                        }
                     }
                 }
             }
             Spacer(Modifier.height(SkUi.dp(SkSize.GROUP_SPACING) * 2 + 24.dp))
+        }
+    }
+    }
+}
+
+/**
+ * The search field: always there, above the chip index. A magnifier at its left, and a round ✕
+ * that empties it once it holds text. [onFocus] brings the hits back when the field is tapped again.
+ */
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit, onFocus: () -> Unit) {
+    Row(Modifier.padding(start = SK_EDGE, end = SK_EDGE, top = 2.dp, bottom = 6.dp).onFocusChanged { if (it.hasFocus) onFocus() }, verticalAlignment = Alignment.CenterVertically) {
+        RowIcon(Icons.Rounded.Search, SkUi.color(SkRole.ICON_VIEW))
+        shiroikuma.hyakuman.ui.SkTextField(query, onChange, Modifier.weight(1f), singleLine = true, hint = stringResource(R.string.sk_ui_search_hint))
+        if (query.isNotEmpty()) {
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Rounded.Close, stringResource(R.string.sk_ui_search_clear), tint = SkUi.color(SkRole.ICON_BUTTON),
+                modifier = Modifier.skIconFrame().clip(CircleShape).clickable { onChange("") }.padding(8.dp).size(20.dp))
         }
     }
 }

@@ -193,7 +193,7 @@ fun NoteNames() {
     var editing by remember { mutableStateOf<Int?>(null) }
     SubHeader(stringResource(R.string.sk_ui_sub_note_names))
     noteRoles.forEachIndexed { note, role ->
-        ActionRow(stringResource(role.label), Icons.Rounded.Label, role, description = noteName(note).ifEmpty { null }, opens = true) { editing = note }
+        ActionRow(stringResource(role.label), Icons.Rounded.Label, role, description = noteName(note).ifEmpty { null }, opens = true, find = null) { editing = note }
     }
     editing?.let { note ->
         var name by remember(note) { mutableStateOf(noteName(note)) }

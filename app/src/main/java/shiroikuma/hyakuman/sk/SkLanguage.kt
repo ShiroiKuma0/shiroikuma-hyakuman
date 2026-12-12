@@ -22,7 +22,7 @@ object SkLanguage {
     private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
     /** The short list in res/xml/locales_config.xml: Japanese and English first. */
-    private fun offered(context: Context): List<String> {
+    internal fun offered(context: Context): List<String> {
         val tags = mutableListOf<String>()
         val parser = context.resources.getXml(R.xml.locales_config)
         try {

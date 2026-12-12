@@ -4,6 +4,9 @@
     <string name="sk_cancel">キャンセル</string>
     <string name="sk_back">戻る</string>
     <string name="sk_ui_app_settings">アプリの設定</string>
+    <string name="sk_ui_search_hint">このページを検索</string>
+    <string name="sk_ui_search_clear">検索を消去</string>
+    <string name="sk_ui_search_none">見つかりませんでした。</string>
     <string name="sk_ui_close">閉じる</string>
     <string name="sk_ui_section_open">開いています</string>
     <string name="sk_ui_section_folded">折りたたまれています</string>
