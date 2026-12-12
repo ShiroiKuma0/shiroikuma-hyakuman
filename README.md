@@ -1,8 +1,18 @@
+<div align="center">
+
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png" width="120" alt="白い熊 百万瞬間 icon" />
+
 # 白い熊 百万瞬間
 
-A photo diary for Android, in black and yellow. It shows the phone's photos as a book: one page
-per day, a few of the day's photos picked and laid out by chance — anew every time the book is
-opened.
+**A photo diary for Android, in black and yellow: the phone's photos as a book, one page per day.**
+
+A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
+
+**📥 Latest release: [`0.0.0+017`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
+
+</div>
+
+---
 
 It is written in the manner of Sony's “million moments”, which was abandoned in 2015 and stops
 responding with a large camera roll. This is not a fork of it or of anything else: the app is
@@ -31,9 +41,9 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
 - **Out of the app.** A page as a picture drawn again from the original photos, pages as a PDF,
   a slideshow, a home-screen widget.
 - **Videos** stand among the photos as stills with a play mark; another app plays them.
-- **The look is yours.** Every colour, size and font is a role on the app's UI page — black
-  pages with yellow captions by default, white paper with a wooden bookshelf as the other
-  preset — and travels, with the diary's index, in Export / Import.
+- **The look is yours.** Every colour, size and font is a role on the app's UI page. Three
+  looks set many at once — black with yellow writing, white pages on a wooden bookshelf, or
+  white everywhere — and all of it travels, with the diary's index, in Export / Import.
 - Japanese, English and Czech, each complete.
 
 ## Building
