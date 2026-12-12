@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What may be handed to another app: the recorded diagnostics, when they are shared from the UI page,
+     and a page drawn as a picture, when it is shared from the book. -->
+<paths>
+    <external-files-path name="diag" path="diag/" />
+    <cache-path name="shared" path="shared/" />
+</paths>

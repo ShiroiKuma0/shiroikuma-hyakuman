@@ -1,0 +1,236 @@
+# Changelog
+
+## Unreleased
+
+### 白い熊 百万瞬間
+
+Stage 1 of the plan — the shell and the diary (`0.0.0+000`, 2026-12-12):
+
+- A new app, written from scratch: a photo diary in the manner of Sony's “million moments”.
+- The bookshelf with the book “All”: its cover shows the newest photo and the number of photos.
+- Finding photos: at every start the camera directory (DCIM) is looked through, and when photos
+  are found that were never offered, the selection screen opens with all of them ticked — all,
+  none or some can be taken in. By hand at any time: the camera directory again, or a directory
+  picked with the system's picker, with those below it. Photos are indexed where they lie and
+  never copied. Photos whose files are gone leave the diary.
+- Screenshots are left out, and directories under DCIM can be switched off one by one.
+- The photo's own EXIF time is read in the background, so that a photo sits on the day and hour
+  of the place where it was taken; its progress shows at the foot of the bookshelf.
+- The book: one page per day by default (or per week, or no period), newest or oldest first, up
+  to 5 photos on a page (1–9), the day beginning at midnight (0:00–12:00). The photos of a page
+  are picked by chance and laid out by a random tree of splits, new at every start of the app; a
+  month heading stands where a month begins, and every page carries a caption with weekday, date
+  and hours, in the app's language and on the 24-hour clock.
+- Pages turn with the curl of paper (PageCurl 1.5.1, vendored, with its shadow paint repaired
+  for the present Compose) and a page-turn sound synthesised for the app; a switch selects a
+  plain slide, another silences the sound.
+- A tap on a photo opens the viewer: every photo of the book in its order, from the tapped one,
+  with pinch and double-tap enlargement.
+- The black-yellow look in full: the UI page “白い熊 百万瞬間 UI” with its chip index, folding
+  sections, About block, App language, colour roles for every item (pages, bookshelf, selection
+  marks, viewer among them), a settable page font, Export / Import, and Diagnostics with the
+  index trace behind a switch that is off by default.
+- English, Japanese and Czech, complete.
+- The launcher icon: the dog of the original icon traced in yellow on black, the tiles as a grid.
+
+After 白い熊's first look (`0.0.0+001`, 2026-12-12):
+
+- The bookshelf is a bookshelf: shelves down the whole screen, the books standing on them, and
+  the book “All” there before the first photo too. Shelf colour and thickness are settable.
+- A book opens at its opening page — its name large, the number of photos, one photo — and the
+  day pages follow it.
+- The dates are larger: the day as a large number with the weekday and the month beside it, and
+  the caption gets more of the page.
+- Paper: “White with black writing” beside “Black with yellow writing”, on the UI page under
+  “Pages”; it sets the roles of the pages and of the bookshelf together.
+- The pages beside the open one are read before they are turned to, so they no longer come
+  empty; a picture of another size that is in memory is shown until the right one is read.
+- The camera pill is gone from the empty bookshelf, and the search of the camera directory no
+  longer carries a camera icon. At the very first start the permission to read photos is asked
+  for, so that the diary fills itself.
+
+`0.0.0+002` (2026-12-12):
+
+- A photo is recognised by its file — directory and name — and no longer by its address, so a
+  photo taken in through the directory picker is not offered again when the camera directory is
+  looked through, and no file gets into the diary twice. Photos taken in through the picker are
+  given the system index's address and measures when the index knows them; a file that is in the
+  diary twice is in it once afterwards.
+- Japanese: 「後で」 instead of 「あとで」.
+
+`0.0.0+003` (2026-12-12):
+
+- The bookshelf is drawn as one: a wall of boards with their seams, shelves with thickness,
+  grain and a lit front edge on brackets, and what they and the books throw on the wall — a
+  shadow on the white wall, a glow on the black one. White paper gives a pale wall with wooden
+  shelves on steel brackets and black books with white names. Two books on a shelf at least;
+  every part is a colour role.
+- A page turns on any swipe, wherever it begins and however short it is.
+- Pictures are read exactly as large as they are shown and no larger. Before, a camera photo
+  could be read nearly whole, the picture memory overflowed, and pictures on the pages gave way
+  to empty frames and came back. A picture that cannot be read at its size is read at half.
+- The back of a turning page is black (white on white paper), and an unread picture's place is
+  nearly black instead of olive.
+- Japanese: common words in kanji (全て, 度, 毎, 他, 時, 下さい, 出来ます, 無し, 直ぐに).
+
+`0.0.0+004` (2026-12-12):
+
+- The launcher icon's dog is traced from the original icon itself, by its colourlessness against
+  the green tiles, which gives a smoother outline than the trace from a screenshot.
+- Diagnostics, by the rules of the other apps: while a recording is on, a notice says so and
+  offers “Mark” (a numbered line in the recording) and “Turn all off”; switching a recording on
+  writes which build recorded; a day's file stops growing at 64 MB.
+- The “Select all” row of the selection screen has its icon.
+- The unused library `lifecycle-service` is gone from the build.
+
+Stage 2 of the plan — menus and gestures (`0.0.0+005`, 2026-12-12):
+
+- Holding a photo on a page opens one menu in two groups. Photo: view, rotate (a quarter turn,
+  kept in the diary, the file untouched), information and comment, set as cover, adjust the crop
+  (the point that stays in sight), hide from pages, pin to its page, share, remove from the
+  diary, delete the file from the phone (asked twice: by the app, then by the system). Page:
+  share as a picture, save as a picture, shuffle.
+- A saved or shared page is drawn once more from the original photos, 4000 pixels on its longer
+  side, and saved to `Pictures/百万瞬間`; the directory's name is a setting.
+- A swipe up in the book brings its menu: go to a month, the page's actions, looking for
+  photos, the diary's settings, the gestures, back to the bookshelf.
+- The gesture guide is shown when a book is opened for the first time and from the menu.
+- The viewer has the photo's menu too, and shows hidden photos (marked) so that they can be
+  brought back, and a photo's comment.
+- A page falls over more slowly, in 0.8 s, and the time is a setting (0.2–3 s).
+
+Strips instead of a menu, and the first of the sticky notes (`0.0.0+006`, 2026-12-12):
+
+- A swipe up slides the page up and lays a strip of pills bare at its foot: go to a month,
+  share, save and shuffle the page, looking for photos, settings, gestures, bookshelf. A swipe
+  down slides it back. The pop-up menu of +005 is gone.
+- A swipe down slides the page down and lays the sixteen sticky notes bare at its head: tap a
+  note, then tap photos to put it on them or take it off. A photo shows its notes in a corner.
+  The sixteen colours are roles on the UI page.
+- The viewer has both strips too: the photo's actions at the foot, its notes at the head.
+- Holding a photo now works: only the open page takes touches (the paper curl keeps the
+  neighbouring pages lying over it, unseen), and the curl no longer swallows the touch.
+  Holding the caption brings the page's own menu.
+
+`0.0.0+007` (2026-12-12): holding a photo in the viewer opens the photo's menu there too.
+
+`0.0.0+008` (2026-12-12): holding the three dots in the viewer opens the UI page.
+
+Following strips, remembered pages, note names and further books (`0.0.0+009`, 2026-12-12):
+
+- The strips follow the finger: the page moves with it from the first moment and settles when
+  it is let go — open after a third of the way or a flick, shut otherwise.
+- "Remember this layout", in the strip at the foot and in the long-press menu: any number per
+  page. Each shows small at the foot of its page; a tap shows it exactly as it was seen, laid
+  out at the size of the screen it was seen on and fitted whole into the present one, with bars
+  where the shapes differ. It can be forgotten there.
+- The sixteen sticky notes can be named on the UI page; a named note carries its name.
+- Further books on the bookshelf, made from a sticky note, from a directory or from a range of
+  dates. Holding one renames or deletes it. "Set as cover" works for the open book; the viewer
+  browses the photos of the open book.
+
+`0.0.0+010` (2026-12-12): every page is picked and laid out anew whenever a book is opened and
+whenever the app is come back to — not only at a start of its process. Coming back from a share
+sheet, the system's delete question or the directory picker keeps the pages as they were.
+
+The gaps of stages 3 and 4, and stage 5 — diary extras (`0.0.0+011`, 2026-12-12):
+
+- A book made by hand can have a period and an order of its own ("How this book is read" in
+  the strip at the foot); left alone, it follows the diary.
+- The range of dates of a new book is picked from a calendar.
+- Export / Import has a fourth part, the diary's index: the photos' entries, sticky notes,
+  comments, books, remembered layouts and page notes. The photos themselves are never in it.
+- "On this day": a book that stands on the shelf by itself on days that have photos of the
+  same date in any year.
+- A page can carry a note, written from the strip or the long-press menu; it stands in the
+  caption and in the saved picture.
+- Slideshow: the pages turn by themselves, a setting says how long each stays (5 s); the
+  screen stays on, and the first touch stops it.
+- Videos are found and taken in beside the photos (a switch under "Finding photos"), shown as
+  a still with a play mark; in the viewer the mark hands the video to an app that plays it.
+
+Stage 6 of the plan — heavy extras (`0.0.0+012`, 2026-12-12):
+
+- Faces and what stands out are kept in frame. Every photo is looked at once, on the phone:
+  the system's own face finder (`android.media.FaceDetector`, chosen by 白い熊) first, else
+  skin tones, detail and colour after the idea of smartcrop, in code of our own. The point
+  found is where the photo is cropped about; a point set by hand is never touched. A switch
+  under "Diary" turns it off.
+- A home-screen widget: one photo with its date — of today's date in some year where there is
+  one — new every hour and at every start; a tap opens the app.
+- Pages as a PDF, from the strip at the foot: this month, this year, or from the open page on;
+  at most 150 pages in one file, each drawn as a picture.
+
+All six stages of the plan are in.
+
+After the stages — gaps closed (`0.0.0+013`, 2026-12-12):
+
+- Holding a photo slides up the strip at the foot with what is done with the photo and with
+  its page; the pop-up lists are gone, in the book and in the viewer (whose ⋮ opens the strip).
+- Remembered layouts keep the shapes they were saved with: a photo that has left the diary
+  leaves its place empty instead of changing the page. Those that do not fit at the foot of
+  the page stand behind a "+n" tile that opens them all.
+- The date jump opens a month into its days. A tap on a page's caption opens its note.
+- The slideshow's first touch stops it and still does what it would do otherwise.
+- A PDF of more than 150 pages is written as several files into a directory that is chosen;
+  "The whole book" is offered. A file that was begun and not finished is taken away.
+- A saved picture shows the page's note on two lines, as the page does.
+- The widget cuts its photo to its own shape about the point that was found.
+- A video is moved to the time zone of a photo taken within twelve hours of it.
+- A point set by hand turns with the photo.
+- Restoring the index merges instead of replacing: photos are matched by their file, new ones
+  are added, notes, books, remembered pages and page notes are carried over to the photos that
+  are here. It runs off the main thread. A photo whose address has changed gets its new one
+  at the next look through the camera.
+- Diagnostics: a second recording, the work trace (faces, widget, PDF, page pictures, backup),
+  behind its own switch; the purge warning lists every day with its hours; "Mark" answers in
+  the app's own toast while the app is in front; a warning stands on the page while the notice
+  is not allowed.
+- Theme, after a rule-by-rule comparison with the skill: texts built outside a screen follow a
+  change of language at once; explained sliders are ruled rows with a bold label; roles for
+  the cursor and the selection handles; the press answers in the accent at 30 %; the two
+  pinned languages no longer scroll away; every pill of the strips has its icon in a role.
+- Unit tests for books, remembered pages and the merge of an index; a README.
+
+Decisions after the comparison with the theme (`0.0.0+014`, 2026-12-12):
+
+- The sixteen sticky notes have new default colours that stay apart for 白い熊's eye: no violet
+  and no magenta, two blues only (a neon light one and a deep one), a heavy green, the rest told
+  apart by lightness. A colour already set on the UI page is not touched.
+- The categories of Export / Import carry selection marks instead of switches.
+- A button that is an icon alone (the bars of bookshelf, viewer and UI page, the reset of a
+  slider, the removal of a font) has the thin round frame of a pill.
+- The widget's date is written into the picture, in the page's own font and at a size of its
+  own that is set on the UI page ("Widget: size of the date").
+- Lists of choices in dialogs — period, order, kinds of book, directories, months and days —
+  have an icon on every pill.
+
+Dates of several sizes (`0.0.0+015`, 2026-12-12):
+
+- As in the original, the date is not equally large on every page: by the page's seed, about
+  half of the pages give the caption a strip, the others a larger part of the page, and the
+  letters now fill the room they have instead of stopping at the set size — up to 2.6 times.
+  The saved picture and the PDF follow. Pages remembered by earlier builds stay as saved.
+- A long press on the cog of the bookshelf opens the UI page, as a tap does.
+
+Heading and time as in the original (`0.0.0+016`, 2026-12-12):
+
+- The month's heading stands at the head of a page where a month begins and, by the page's
+  seed, on about one page in four besides.
+- A page that shows one photo says when that photo was taken, beside its date, instead of the
+  span of the day's hours below it.
+
+Small gaps closed (`0.0.0+017`, 2026-12-12):
+
+- "Look", first in the UI page's "Foundation": black with yellow writing, white pages and
+  bookshelf with the rest black, or white everywhere with black writing. The third sets every
+  role of the theme's own colours to its counterpart on white; the colours that tell things
+  apart (icons, sticky notes) stay, and a colour set by hand is left alone both ways.
+- On a page of a day the hours stand beside the date, under weekday and month — the one
+  photo's time, or from when to when — no longer on a line below.
+- A video finds its time zone from the nearest photo within three days, and from photos read
+  in earlier passes too: the shift of the photos' clocks is kept per hour (table `zones`).
+- A page remembered by an early build gets the shapes of its photos written down while all of
+  them are still here, so that it keeps its layout when one of them leaves later.
+- The work trace also says when the look for faces had nothing to do or was stopped, and what
+  became of a font that was imported.

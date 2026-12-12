@@ -1,0 +1,79 @@
+# 白い熊 百万瞬間 — shiroikuma-hyakuman
+
+## What this is
+
+An own Android app, not a fork: a photo diary in the manner of Sony's abandoned “million moments”,
+in the black-yellow look. It shows the phone's photos as a book — one page per day, a few of the
+day's photos picked and laid out by chance, new at every start of the app.
+
+- Label `白い熊 百万瞬間`, UI page `白い熊 百万瞬間 UI`, app ID and namespace `shiroikuma.hyakuman`.
+- Kotlin, Jetpack Compose, one `:app` module, `minSdk 26`. No Fossify commons.
+- Licence GPL-3.0-or-later. The page curl is PageCurl 1.5.1 (Apache-2.0), vendored in
+  `app/src/main/java/eu/wewox/pagecurl` and repaired there.
+- Japanese, English and Czech, all complete in every build: every string added or reworded gets
+  its Japanese and its Czech in the same change, and the key sets of `values`, `values-ja` and
+  `values-cs` are compared before a build is called done. Czech: vykání in messages, the
+  infinitive on buttons, „…“ quotation marks, „adresář“ and never „složka“.
+
+The plan, with every decision 白い熊 took, is
+`~/.claude/plans/dynamic-beaming-rabin-of-a9b2d54f-4e44-4285-abda-b6bf80828fa5.md`. Read it before
+starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what each build brought.
+
+## Repository
+
+- Own project: branch `main` only, no upstream, no mirror branch.
+- Sync, commit and release are the global skills “up”, “c”, “p”, with the sheet
+  `~/.claude/skills/up/repos/shiroikuma-hyakuman.md`. “up” has nothing to do here.
+- Never commit or push unless 白い熊 says so. The GitHub repository
+  `ShiroiKuma0/shiroikuma-hyakuman` is created at the first “/c”.
+
+## Version and build
+
+- `gradle.properties` holds `APP_VERSION` (ours; it changes only when 白い熊 authorises it, never
+  with a stage of the plan — every build up to and including the first release is `0.0.0`),
+  `BUILD_NUMBER` (the `+NNN`, back to 0 whenever `APP_VERSION` rises) and `FORK_VERSION_CODE` (a
+  plain number, one higher per build, never reset).
+- Build, sign, copy to `~/tmp` and raise the counters:
+  `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew buildFork < /dev/null`
+- `assembleRelease` alone compiles and signs without copying or counting — use it for checks.
+- Unit tests: `./gradlew testDebugUnitTest`.
+- Signing reads the gitignored `keystore.properties`, which names the keystore and a password
+  file outside the tree. No password is ever written here, in a commit or in a chat.
+
+## Where things live
+
+`app/src/main/java/shiroikuma/hyakuman/`:
+
+| package | holds |
+| --- | --- |
+| `layout` | the page generator: a seeded random tree of splits; pure Kotlin, unit-tested |
+| `diary` | days, weeks, the random pick, the order of a book; which photos a book holds, how a remembered page finds its photos, how a restored index is matched (`BookRule`, `IndexMerge`); pure Kotlin, unit-tested |
+| `data` | `Library`: the diary's index (SQLite, `diary.db`) mirrored in memory. Photos are never copied |
+| `index` | `Indexer`: finding photos and videos in the system's index and in a picked directory; the EXIF pass. `Focus`: the pass that finds faces and what stands out |
+| `crop` | `Saliency`: where the eye goes in a picture; pure Kotlin, unit-tested |
+| `widget` | the home-screen widget |
+| `ui` | bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
+| `sk` | the theme: colour roles, sizes, fonts, pills, switches, dialogs, menus, rows, the UI page, Export / Import, app language (from 白い熊 時間) |
+| `diag` | diagnostics: the index trace and the work trace (faces, widget, PDF, page pictures, backup), each behind a switch that is off by default |
+
+`.scratch/icon/` holds the icon's generator and the screenshot it is traced from;
+`.scratch/sound/` the generator of the page-turn sound.
+
+## Rules of this app
+
+- **Photos are indexed where they lie and never copied.** The index holds addresses.
+- **A photo's time is the wall clock of the place where it was taken**, kept as milliseconds as
+  if that clock showed UTC (`Shot.taken`). It comes from the photo's own EXIF data; the system's
+  index only gives a first guess. Never convert it through the phone's time zone.
+- **A photo is known by its file** — directory and name (`Library.file`) — never by its address:
+  the system's index and the directory picker give one file two addresses.
+- **The size of a page's caption comes from its seed** (`PageLayouter.captionStep`): about half of the pages give the date a strip, the others more room, and the letters fill the room. A page remembered before `0.0.0+015` is `plain` and keeps its strip.
+- **A page is `seed + photos + page shape`.** The same three always give the same page; the seed
+  of a session is new at every start. Remembered pages (stage 4) rest on this.
+- **No colour outside the role table.** Every colour is a role in `sk`, set on the UI page. The
+  only colour in XML is the window background in `themes.xml`.
+- **Designed for 21 000 photos**: nothing but drawing on the main thread; pictures are read at
+  about the size they are shown at.
+- State other than the index lives in the preferences file `shiroikuma_hyakuman`; the theme's in
+  `shiroikuma_ui`. Both travel in Export / Import. The index itself travels there too and is merged in, photos matched by their file.
+- No file written on the phone ends in `.log`.

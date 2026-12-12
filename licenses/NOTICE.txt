@@ -1,0 +1,9 @@
+PageCurl 1.5.1 by Oleksandr Balan (https://github.com/oleksandrbalan/pagecurl), Apache License 2.0.
+Vendored in app/src/main/java/eu/wewox/pagecurl; the licence text is PageCurl-Apache-2.0.txt.
+
+The page-turn sound (app/src/main/res/raw/page_turn.wav) was synthesised for this app by
+.scratch/sound/page_turn.py and is part of it under the app's own licence.
+
+Finding what stands out in a photo (app/src/main/java/shiroikuma/hyakuman/crop/Saliency.kt) follows the idea
+of smartcrop.js by Jonas Wagner (https://github.com/jwagner/smartcrop.js, MIT) in code written anew;
+none of its code is in the app.
