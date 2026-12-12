@@ -70,6 +70,7 @@
     <string name="sk_about_running_for">%1$d d %2$d h %3$d min</string>
     <string name="sk_about_author">Autor</string>
     <string name="sk_about_licence">Licence</string>
+    <string name="sk_about_places">Názvy míst</string>
     <string name="sk_about_source">Zdrojový kód na GitHubu</string>
     <string name="sk_about_no_browser">Není nainstalován žádný prohlížeč, který by tuto adresu otevřel.</string>
     <string name="sk_pv_accent_on_ground">Zvýraznění na pozadí</string>
@@ -417,12 +418,12 @@
     <string name="reading_follow">Podle nastavení deníku</string>
     <string name="book_on_this_day">V tento den</string>
     <string name="book_years">Tento den rok po roce</string>
-    <string name="book_any_day">Některý den</string>
+    <string name="book_any_day">Překvapení</string>
     <string name="book_coaster">Horská dráha</string>
     <string name="book_kept">Zapamatované stránky</string>
     <string name="book_pages">Stránek: %1$d</string>
     <string name="book_off">Sundat z knihovny</string>
-    <string name="journey_name_note">Zůstane-li prázdné, cesta se opět jmenuje podle svých dat.</string>
+    <string name="journey_name_note">Zůstane-li prázdné, cesta se opět jmenuje podle svých míst, a nezná-li žádná, podle svých dat.</string>
     <string name="menu_stay">Zůstat zde</string>
     <string name="view_menu">Pohledy na deník</string>
     <string name="view_timeline">Časová osa</string>
@@ -432,7 +433,7 @@
     <string name="view_search">Hledat v poznámkách</string>
     <string name="view_all_months">Všechny měsíce</string>
     <string name="view_years_none">V tento den není v žádném roce žádná fotografie.</string>
-    <string name="view_search_hint">Slova z poznámky ke stránce nebo z komentáře fotografie</string>
+    <string name="view_search_hint">Slova z poznámky ke stránce, z komentáře fotografie nebo z názvu cesty</string>
     <string name="place_progress">Čtou se místa pořízení fotografií: %1$d / %2$d</string>
     <string name="sk_ui_sub_shelf_books">Knihy, které se objeví samy</string>
     <string name="set_shelf_today_note">Otevře celý deník na dnešním datu v některém z dřívějších let. Rok bez fotografií v tento den dá poslední dřívější den, který nějaké má.</string>

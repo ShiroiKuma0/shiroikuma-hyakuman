@@ -27,9 +27,12 @@ class WanderTest {
         assertEquals(listOf(2027 to day(2027, 2, 28), 2028 to day(2027, 3, 1)), Wander.yearDays(listOf(day(2027, 2, 28), day(2027, 3, 1)), LocalDate.of(2028, 2, 29)))
     }
 
-    @Test fun fallsBackToAnyDay() {
-        val days = listOf(day(2026, 3, 1), day(2026, 7, 9))
-        assertTrue(Wander.onThisDay(days, LocalDate.of(2026, 12, 12), 5) in days)
+    @Test fun withoutAnEarlierYearThisYearsDayWhateverTheSeed() {
+        val days = listOf(day(2026, 3, 1), day(2026, 7, 9), day(2026, 12, 20))
+        // The last day before today's date that has photos — the same at every start, and not the day "Surprise" draws.
+        repeat(20) { assertEquals(day(2026, 7, 9), Wander.onThisDay(days, LocalDate.of(2026, 12, 12), it.toLong())) }
+        // Every photo lies after today: the diary's first day.
+        assertEquals(day(2026, 3, 1), Wander.onThisDay(days, LocalDate.of(2026, 1, 5), 5))
         assertNull(Wander.onThisDay(emptyList(), LocalDate.of(2026, 12, 12), 5))
         assertNull(Wander.anyDay(emptyList(), 1))
     }

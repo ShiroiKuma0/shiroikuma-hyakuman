@@ -17,6 +17,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
@@ -165,13 +172,35 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
                 placePass.permission?.let { runCatching { askPlaces.launch(it) } }
             }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(SkUi.color(SkRole.SHELF_GROUND))) {
-            // Two books on a shelf at least, more where the screen is wide; a book takes six tenths of its place.
-            val perShelf = (maxWidth / (SkUi.dp(SkSize.COVER_WIDTH) * 1.7f)).toInt().coerceIn(2, 6)
+        // Two fingers moved apart make the books larger, moved together smaller, as far as the fingers go; a book
+        // moves to another shelf only when a shelf has no room for it any more, or has room for one more.
+        var live by remember { mutableStateOf<Float?>(null) }
+        var widest by remember { mutableStateOf(0f) }
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(SkUi.color(SkRole.SHELF_GROUND)).pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.count { it.pressed } >= 2 && widest > 0f) {
+                        val now = live ?: SkUi.dp(SkSize.COVER_WIDTH).value.coerceAtMost(widest * COVER_WIDEST)
+                        live = (now * event.calculateZoom()).coerceIn(COVER_NARROWEST, widest * COVER_WIDEST)
+                        // The shelf below neither scrolls nor takes a tap or a hold while two fingers are on it.
+                        event.changes.forEach { it.consume() }
+                    }
+                } while (event.changes.any { it.pressed })
+                // The width the fingers left is kept: it is "Cover width" of the UI page.
+                live?.let { SkUi.setSize(SkSize.COVER_WIDTH, it.roundToInt()); live = null }
+            }
+        }) {
+            widest = maxWidth.value
+            // A cover is as wide as it is set, and as many books stand on a shelf as have room there with some air between them.
+            val coverWidth = (live ?: SkUi.dp(SkSize.COVER_WIDTH).value).coerceAtMost(maxWidth.value * COVER_WIDEST).dp
+            val perShelf = shelfBooks(maxWidth.value, coverWidth.value)
             val place = maxWidth / perShelf
-            val coverWidth = place * 0.6f
             val coverHeight = coverWidth / COVER_SHAPE
             val above = coverHeight * 0.3f
+            // The top shelf needs no room for a shelf above it.
+            val top = 14.dp
             val plank = SkUi.dp(SkSize.SHELF_PLANK)
             val shelfHeight = above + coverHeight + plank
             val visible = photos.count { !it.hidden }
@@ -203,8 +232,8 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             }
             val journeys = ArrayList<@Composable () -> Unit>()
             if (made != null && ShelfOff.JOURNEYS !in off) made.journeys.filter { "j${it.first.first}" !in off }.forEach { (journey, count, photo) ->
-                // A journey that was given a name carries it, with its dates below.
-                val named = journeyName(journey.first)
+                // A journey carries the name it was given, or that of its places, with its dates below; without either, its dates.
+                val named = journeyTitle(journey.first, locale)
                 journeys += { Cover(named.ifEmpty { Captions.span(journey.first, journey.last, locale) }, if (named.isEmpty()) stringResource(R.string.book_count, count) else Captions.span(journey.first, journey.last, locale), photo, coverWidth, { naming = journey.first }, null, onOff = { ShelfOff.set("j${journey.first}", true) }) { onOpenBook(Book.ofJourney(journey.first, journey.last).id) } }
             }
             val books: List<@Composable () -> Unit> = if (!Library.loaded) emptyList() else listOf<@Composable () -> Unit>(
@@ -218,7 +247,7 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
                 }
             } + journeys
             // Shelves down to the foot of the screen, whether books stand on them or not.
-            val shelves = maxOf((books.size + perShelf - 1) / perShelf, kotlin.math.ceil(maxHeight / shelfHeight).toInt(), 2)
+            val shelves = maxOf((books.size + perShelf - 1) / perShelf, kotlin.math.ceil((maxHeight + above - top) / shelfHeight).toInt(), 2)
             val seam = SkUi.color(SkRole.SHELF_SEAM)
             val wood = SkUi.color(SkRole.SHELF_PLANK)
             val edge = SkUi.color(SkRole.SHELF_EDGE)
@@ -227,11 +256,11 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).drawBehind {
                     drawWall(seam)
-                    for (shelf in 0 until shelves) drawShelf(shelf, (shelfHeight * shelf + above + coverHeight).toPx(), plank.toPx(), shelfHeight.toPx(), wood, edge, shadow, bracket)
+                    for (shelf in 0 until shelves) drawShelf(shelf, (shelfHeight * shelf + top + coverHeight).toPx(), plank.toPx(), shelfHeight.toPx(), wood, edge, shadow, bracket)
                 },
             ) {
                 for (shelf in 0 until shelves) {
-                    Box(Modifier.fillMaxWidth().height(above + coverHeight)) {
+                    Box(Modifier.fillMaxWidth().height((if (shelf == 0) top else above) + coverHeight)) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                             books.drop(shelf * perShelf).take(perShelf).forEach { book -> Box(Modifier.width(place), contentAlignment = Alignment.BottomCenter) { book() } }
                         }
@@ -314,7 +343,19 @@ private fun DrawScope.drawShelf(index: Int, top: Float, thickness: Float, pitch:
 /** Width to height of a book's cover. */
 private const val COVER_SHAPE = 0.74f
 
-/** A book as it stands on the shelf: its name and how much it holds above, a photo of it below, in a frame. */
+/** The most books that stand on one shelf. */
+private const val SHELF_BOOKS_MOST = 10
+
+/** A cover is never narrower than this many dp, and never wider than this part of the shelf. */
+private const val COVER_NARROWEST = 40f
+private const val COVER_WIDEST = 0.8f
+
+/** How many books stand on a shelf [width] dp wide when a cover is [cover] dp wide: each needs its width and a quarter of it as air. */
+internal fun shelfBooks(width: Float, cover: Float): Int = (width / (cover * 1.25f)).toInt().coerceIn(1, SHELF_BOOKS_MOST)
+
+/** A cover's title: the size of its letters as a part of the cover's width, and how many lines it may take. Tried in this order until the title fits. */
+private val COVER_TITLE_STEPS = listOf(0.12f to 1, 0.1f to 1, 0.085f to 1, 0.07f to 2, 0.058f to 2)
+
 @Composable
 private fun Cover(title: String, count: String, cover: shiroikuma.hyakuman.data.Photo?, width: Dp, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, onOff: (() -> Unit)? = null, onClick: () -> Unit) {
     var held by remember { mutableStateOf(false) }
@@ -334,9 +375,15 @@ private fun Cover(title: String, count: String, cover: shiroikuma.hyakuman.data.
             if (onOff != null) SkMenuItem(stringResource(R.string.book_off), { held = false; onOff.invoke() }, icon = Icons.Rounded.VisibilityOff, tint = SkRole.ICON_BLOCK)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = width * 0.08f, vertical = width * 0.07f)) {
-            Text(title, color = SkUi.color(SkRole.COVER_TITLE), fontSize = (width.value * 0.15f).sp, lineHeight = (width.value * 0.17f).sp, fontFamily = pageFont(),
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(count, color = SkUi.color(SkRole.COVER_COUNT), fontSize = (width.value * 0.07f).sp, lineHeight = (width.value * 0.09f).sp, maxLines = 1)
+            // The title in the room of one large line: smaller letters where it is long, and two lines of small ones where it is longer still.
+            var step by remember(title) { mutableStateOf(0) }
+            val (letters, lines) = COVER_TITLE_STEPS[step]
+            Box(Modifier.fillMaxWidth().height(width * 0.17f), contentAlignment = Alignment.CenterStart) {
+                // The text measures itself without the room's height in its way: only a title too wide for its lines counts as not fitting.
+                Text(title, Modifier.wrapContentHeight(unbounded = true), color = SkUi.color(SkRole.COVER_TITLE), fontSize = (width.value * letters).sp, lineHeight = (width.value * 0.17f / lines).sp, fontFamily = pageFont(),
+                    maxLines = lines, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow && step < COVER_TITLE_STEPS.lastIndex) step++ })
+            }
+            Text(count, color = SkUi.color(SkRole.COVER_COUNT), fontSize = (width.value * 0.055f).sp, lineHeight = (width.value * 0.075f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (cover != null) PhotoImage(cover, px, Modifier.fillMaxWidth().weight(1f))
         else Box(Modifier.fillMaxWidth().weight(1f).padding(frame).background(SkUi.color(SkRole.PAGE_PLACEHOLDER)))

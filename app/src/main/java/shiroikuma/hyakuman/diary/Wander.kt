@@ -29,9 +29,17 @@ object Wander {
         return found
     }
 
-    /** Today's date in an earlier year as [yearDays] has it, one of them by [seed]; where no earlier year has one, any day; null for an empty diary. */
-    fun onThisDay(days: Collection<Long>, today: LocalDate, seed: Long): Long? =
-        yearDays(days, today).filter { it.first < today.year }.let { if (it.isEmpty()) anyDay(days, seed) else it[Random(seed).nextInt(it.size)].second }
+    /**
+     * Today's date in an earlier year as [yearDays] has it, one of them by [seed]. A diary without
+     * an earlier year gives this year's — today, or the last day before it that has photos — and
+     * one whose photos all lie after today its first day: always the same day, never one drawn
+     * by chance, which is [anyDay]'s to give. Null for an empty diary.
+     */
+    fun onThisDay(days: Collection<Long>, today: LocalDate, seed: Long): Long? {
+        val years = yearDays(days, today)
+        val earlier = years.filter { it.first < today.year }
+        return if (earlier.isNotEmpty()) earlier[Random(seed).nextInt(earlier.size)].second else years.lastOrNull()?.second ?: days.minOrNull()
+    }
 
     /** Any day of [days], by [seed]. */
     fun anyDay(days: Collection<Long>, seed: Long): Long? = days.sorted().let { if (it.isEmpty()) null else it[Random(seed xor 0x6A09E667F3BCC909L).nextInt(it.size)] }

@@ -69,6 +69,7 @@ private fun Typography.sk(text: FontFamily, heading: FontFamily, textWeight: Int
 fun SkTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     SkUi.init(context)
+    SkUi.spoken = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
     val revision = SkUi.revision
     val scheme = remember(revision) { scheme() }
     val type = remember(revision) {

@@ -1,6 +1,12 @@
 PageCurl 1.5.1 by Oleksandr Balan (https://github.com/oleksandrbalan/pagecurl), Apache License 2.0.
 Vendored in app/src/main/java/eu/wewox/pagecurl; the licence text is PageCurl-Apache-2.0.txt.
 
+The table of towns (app/src/main/assets/places.tsv) is made by .scratch/places/make.py from the
+"cities5000" and "alternateNamesV2" files of GeoNames (https://www.geonames.org), which are
+licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Of each town it keeps the coordinates, the country and the names in English, Japanese and Czech;
+parts of towns and towns that are no more are left out.
+
 The page-turn sound (app/src/main/res/raw/page_turn.wav) was synthesised for this app by
 .scratch/sound/page_turn.py and is part of it under the app's own licence.
 

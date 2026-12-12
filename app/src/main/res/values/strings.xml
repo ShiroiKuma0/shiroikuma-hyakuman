@@ -5,6 +5,7 @@
     <string name="sk_about_repository" translatable="false">https://github.com/ShiroiKuma0/shiroikuma-hyakuman</string>
     <string name="sk_about_author_value" translatable="false">白い熊</string>
     <string name="sk_about_licence_value" translatable="false">GPL-3.0-or-later</string>
+    <string name="sk_about_places_value" translatable="false">GeoNames (geonames.org) · CC BY 4.0</string>
     <string name="sk_ok">OK</string>
     <string name="sk_cancel">Cancel</string>
     <string name="sk_back">Back</string>
@@ -75,6 +76,7 @@
     <string name="sk_about_running_for">%1$d d %2$d h %3$d min</string>
     <string name="sk_about_author">Author</string>
     <string name="sk_about_licence">Licence</string>
+    <string name="sk_about_places">Names of places</string>
     <string name="sk_about_source">Source code on GitHub</string>
     <string name="sk_about_no_browser">No browser is installed to open this address.</string>
     <string name="sk_pv_accent_on_ground">The accent on the background</string>
@@ -422,12 +424,12 @@
     <string name="reading_follow">As the diary is set</string>
     <string name="book_on_this_day">On this day</string>
     <string name="book_years">On this day, year by year</string>
-    <string name="book_any_day">Any day</string>
+    <string name="book_any_day">Surprise</string>
     <string name="book_coaster">Rollercoaster</string>
     <string name="book_kept">Remembered pages</string>
     <string name="book_pages">%1$d pages</string>
     <string name="book_off">Take off the shelf</string>
-    <string name="journey_name_note">Left empty, the journey goes by its dates again.</string>
+    <string name="journey_name_note">Left empty, the journey goes by its places again, or by its dates where it knows none.</string>
     <string name="menu_stay">Stay here</string>
     <string name="view_menu">Views of the diary</string>
     <string name="view_timeline">Timeline</string>
@@ -437,7 +439,7 @@
     <string name="view_search">Search the notes</string>
     <string name="view_all_months">All months</string>
     <string name="view_years_none">No photos on this date in any year.</string>
-    <string name="view_search_hint">Words from a page’s note or a photo’s comment</string>
+    <string name="view_search_hint">Words from a page’s note, a photo’s comment or a journey’s name</string>
     <string name="place_progress">Reading where the photos were taken: %1$d / %2$d</string>
     <string name="sk_ui_sub_shelf_books">Books that stand there by themselves</string>
     <string name="set_shelf_today_note">Opens the whole diary at today’s date in an earlier year. A year without photos on that date gives the last day before it that has some.</string>

@@ -283,7 +283,9 @@ fun ActionDialogs() {
 
     // A PDF: which pages, then where to; the system's own dialog asks for the place — a file, or a directory when the pages need several.
     var pdfPages by remember { mutableStateOf<List<DiaryPage>?>(null) }
-    fun pdfName(pages: List<DiaryPage>) = "hyakuman_" + (pages.firstOrNull()?.let { Captions.at(it.start).toLocalDate().toString() } ?: "book")
+    // A journey's book carries the journey's name in the name of its file.
+    val pdfJourney = journeyFile(Library.book(Nav.bookId), appLocale())
+    fun pdfName(pages: List<DiaryPage>) = "hyakuman_" + (if (pdfJourney.isEmpty()) "" else pdfJourney + "_") + (pages.firstOrNull()?.let { Captions.at(it.start).toLocalDate().toString() } ?: "book")
     val pdfPlace = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val pages = pdfPages
         pdfPages = null

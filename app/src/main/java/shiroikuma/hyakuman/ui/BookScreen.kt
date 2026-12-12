@@ -195,10 +195,21 @@ fun BookScreen(onOpenPhoto: (Long) -> Unit, onOpenUi: () -> Unit, onClose: () ->
         val chosen = if (book.id == 0L) AppState.int(AppState.COVER, -1).toLong() else book.cover
         val cover = remember(pages, chosen) { Library.photo(chosen) ?: pages.firstNotNullOfOrNull { page -> page.picks.firstOrNull()?.let { Library.photo(it.id) } } }
         val total = remember(pages) { pages.sumOf { it.shots.size } }
+        // A journey's book opened without the shelf having been seen finds what its places call it by itself.
+        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val homeLat = Home.lat
+        val homeLon = Home.lon
+        val homeRadius = Home.radius
+        LaunchedEffect(book.id, Library.revision, homeLat, homeLon, homeRadius) {
+            val days = book.takeIf { it.id < -199L }?.arg?.split('|')?.mapNotNull { it.toLongOrNull() }
+            if (days != null && days.size == 2 && Library.loaded) offMain { JourneyNames.ensure(app, days[0], days[1], homeLat, homeLon, homeRadius.toDouble()) }
+        }
         val title = bookTitle(book)
+        // A journey that has a name carries its dates below it.
+        val dates = bookDates(book)
         // Only the open page takes touches: the paper curl keeps its neighbours lying over it, unseen.
         val content: @Composable (Int, Boolean) -> Unit = { index, active ->
-            if (index == 0) TitlePage(title, stringResource(R.string.book_count, total), cover, Modifier.fillMaxSize().background(ground), active, tapPhoto)
+            if (index == 0) TitlePage(title, (if (dates.isEmpty()) "" else dates + "\n") + stringResource(R.string.book_count, total), cover, Modifier.fillMaxSize().background(ground), active, tapPhoto)
             else pages.getOrNull(index - 1)?.let { page ->
                 Box(Modifier.fillMaxSize()) {
                     DiaryPageView(page, Modifier.fillMaxSize().background(ground), active, onHold = { id -> if (drawer == Drawer.NONE) { heldPhoto = id; drawer = Drawer.BOTTOM } }, onOpenPhoto = tapPhoto)
@@ -290,7 +301,7 @@ private fun TitlePage(title: String, count: String, cover: shiroikuma.hyakuman.d
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp)) {
                 Text(title, color = SkUi.color(SkRole.PAGE_MONTH_NUMBER), fontSize = size.sp, lineHeight = (size * 1.1f).sp, fontFamily = pageFont(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(count, color = SkUi.color(SkRole.PAGE_YEAR), fontSize = (size * 0.4f).sp, lineHeight = (size * 0.5f).sp, fontFamily = pageFont(), maxLines = 1)
+                Text(count, color = SkUi.color(SkRole.PAGE_YEAR), fontSize = (size * 0.4f).sp, lineHeight = (size * 0.5f).sp, fontFamily = pageFont(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (cover != null) PhotoImage(cover, px, Modifier.fillMaxWidth().weight(1f).then(if (active) Modifier.clickable { onOpenPhoto(cover.id) } else Modifier))
         }
@@ -469,12 +480,12 @@ fun PagePreview() {
     }
 }
 
-/** The font the pages are written in: a role of the UI page, a serif by default. */
+/** The font the pages are written in: a role of the UI page; until one is chosen, Minchō in Japanese and a sans serif in the other languages. */
 @Composable
 internal fun pageFont(): FontFamily {
     val context = androidx.compose.ui.platform.LocalContext.current
     val id = SkUi.font(shiroikuma.hyakuman.sk.SkFont.PAGE)
-    return remember(id, SkUi.fontRevision) { shiroikuma.hyakuman.sk.SkFonts.family(context, id) }
+    return remember(id, SkUi.fontRevision, SkUi.spoken) { shiroikuma.hyakuman.sk.SkFonts.family(context, id) }
 }
 
 /** A remembered page as a page to be drawn: its own seed and photos, on the day of [base]. Photos that left the diary are left out. */

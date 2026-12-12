@@ -1,5 +1,46 @@
 # Changelog
 
+## Unreleased
+
+### 白い熊 百万瞬間
+
+Journeys go by their places (`0.1.1+000`):
+
+- A journey is called by where its photos were taken: one town where most of them are from
+  ("Vienna"), two or three towns in the order they were come to ("Salzburg · Vienna"), the
+  country where there are more ("Austria"), or up to three countries ("Austria · Italy"). A
+  journey in the home country always goes by its towns. The dates stand below, on the cover and
+  on the book's first page.
+- The names are in the app's language: countries as the system calls them, towns in Japanese or
+  Czech where the table has such a name, otherwise as the world writes them.
+- A journey whose photos carry no coordinates goes by its dates as before. A name given by
+  hand comes first; emptied, the journey goes by its places again.
+- The places come from a table of 64 763 towns of 5 000 inhabitants and more that is part of
+  the app (GeoNames, CC BY 4.0). Nothing is looked up on the network, and the app still has no
+  permission to use it.
+- A PDF made from a journey's book carries the journey's name in its file name.
+- The search finds journeys by their names and opens their books.
+- A book's title on the shelf is shown in full (`0.1.1+001`): where it is long the letters are
+  smaller, and where it is longer still it takes two lines of small letters, in the room of the
+  one large line.
+- Smaller still, and the title really takes its two lines (`0.1.1+002`): in `0.1.1+001` every
+  title fell to the smallest size and was cut on one line. The line below the title is smaller
+  too.
+- The font of the pages and covers, until one is chosen on the UI page (`0.1.1+002`): a sans
+  serif in English and Czech, Minchō in Japanese. It was a serif in every language.
+- The book "Any day" is called "Surprise" (`0.1.1+003`) — 「お楽しみ」, „Překvapení“.
+- "On this day" in a diary without an earlier year no longer opens at the day "Surprise" drew
+  (`0.1.1+004`): it opens at this year's date, or the last day before it that has photos, and
+  stays there.
+- The bookshelf answers to two fingers (`0.1.1+006`): moved apart, the books grow, moved
+  together they shrink, as far as the fingers go. A book moves to another shelf only when its
+  shelf has no room for it any more, or has room for one more. What the fingers leave is "Cover
+  width" of the UI page, which is now the width a cover really has.
+- Less empty wall above the top shelf (`0.1.1+005`).
+- "About" names GeoNames as the source of the names of places (`0.1.1+001`).
+- A journey's book opened again before the shelf was seen finds its name by itself
+  (`0.1.1+001`).
+
 ## 0.1.0+004 — 2026-12-12
 
 ### 白い熊 百万瞬間

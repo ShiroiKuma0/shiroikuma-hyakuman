@@ -207,7 +207,7 @@ enum class SkSize(val key: String, val group: SkGroup, val default: Int, val min
 
     COVER_FRAME("cover_frame_width", SkGroup.SHELF, 200, 0, 800, 25, SkUnit.DP_HUNDREDTHS, R.string.sk_size_cover_frame),
     SHELF_PLANK("shelf_plank_width", SkGroup.SHELF, 1400, 400, 4000, 100, SkUnit.DP_HUNDREDTHS, R.string.sk_size_shelf_plank),
-    COVER_WIDTH("cover_width", SkGroup.SHELF, 170, 100, 320, 10, SkUnit.DP, R.string.sk_size_cover_width),
+    COVER_WIDTH("cover_width", SkGroup.SHELF, 170, 20, 1000, 10, SkUnit.DP, R.string.sk_size_cover_width),
     THUMB_WIDTH("thumb_width", SkGroup.SHELF, 88, 56, 160, 4, SkUnit.DP, R.string.sk_size_thumb_width),
 }
 
@@ -436,7 +436,11 @@ object SkUi {
         revision++
     }
 
-    fun font(font: SkFont): String = fonts[font] ?: font.default
+    /** The language the app speaks, as the theme and the widget tell it; the font of the pages follows it until one is chosen. */
+    @Volatile var spoken: String = java.util.Locale.getDefault().language
+
+    /** The font of a role. The pages' own, while none is chosen: a serif — Minchō — in Japanese, a sans serif in every other language. */
+    fun font(font: SkFont): String = fonts[font] ?: if (font == SkFont.PAGE) (if (spoken == "ja") SkFonts.SERIF else SkFonts.SANS) else font.default
 
     fun setFont(font: SkFont, id: String) {
         fonts[font] = id

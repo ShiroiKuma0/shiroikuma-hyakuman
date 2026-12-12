@@ -26,7 +26,7 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
   note, from a directory, or from a range of dates. Each can be read by day, by week or without
   a period, newest or oldest first.
 - **The diary chooses the day.** “On this day” opens at today's date in an earlier year, “On
-  this day, year by year” shows that date in every year, “Any day” opens somewhere by chance,
+  this day, year by year” shows that date in every year, “Surprise” opens somewhere by chance,
   and the “Rollercoaster” goes to another day with every swipe.
 - **Books that collect by themselves.** One for every sticky note in use, one of the remembered
   pages, and “Journeys”: a book for every run of days away from home, told from where the
@@ -81,4 +81,5 @@ The page curl is [PageCurl](https://github.com/oleksandrbalan/pagecurl) 1.5.1 by
 Balan, Apache-2.0, vendored in `app/src/main/java/eu/wewox/pagecurl` and changed there; its
 licence and those of the other parts are in `licenses/`. Finding what stands out in a photo
 follows the idea of [smartcrop.js](https://github.com/jwagner/smartcrop.js) (MIT) in code written
-anew. The page-turn sound is synthesised by a script of this project.
+anew. The page-turn sound is synthesised by a script of this project. The towns the journeys are
+named after come from [GeoNames](https://www.geonames.org) (CC BY 4.0).

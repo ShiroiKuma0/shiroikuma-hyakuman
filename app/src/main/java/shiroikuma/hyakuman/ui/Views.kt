@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -295,9 +296,9 @@ private fun YearsBeside(days: Days) {
 
 // ---------------------------------------------------------------- the search of the notes
 
-private class Written(val day: Long, val text: String, val page: Boolean)
+private class Written(val day: Long, val text: String, val page: Boolean, val journey: JourneyNames.Found? = null)
 
-/** One field that finds what was written by hand: the notes of pages and the comments of photos. A tap opens the diary at the day. */
+/** One field that finds what was written by hand — the notes of pages and the comments of photos — and the journeys by their names. A tap opens the diary at the day, or the journey's book. */
 @Composable
 private fun NoteSearch() {
     val locale = appLocale()
@@ -305,7 +306,8 @@ private fun NoteSearch() {
     val dayStart = AppState.int(AppState.DAY_START, 0)
     val notes = Library.dayNotes
     val revision = Library.revision
-    val found by produceState<List<Written>?>(null, query, notes, revision, dayStart) {
+    val journeys = JourneyNames.found
+    val found by produceState<List<Written>?>(null, query, notes, revision, dayStart, journeys, locale) {
         value = offMain {
             val words = skFold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
             if (words.isEmpty()) return@offMain null
@@ -316,7 +318,12 @@ private fun NoteSearch() {
                 if (has(text)) Written(day, text, true) else null
             }
             val comments = Library.photos.filter { !it.hidden && it.comment.isNotEmpty() && has(it.comment) }.map { Written(Diary.dayOf(it.taken, dayStart), it.comment, false) }
-            (pages + comments).sortedByDescending { it.day }
+            // A journey is found by what it is called here, and by the names of its places as the world writes them.
+            val trips = journeys.mapNotNull { journey ->
+                val title = journeyTitle(journey.first, locale)
+                if (title.isNotEmpty() && has(title + " " + journey.title?.let { JourneyNames.text(it, java.util.Locale.ROOT) }.orEmpty())) Written(journey.first, title, false, journey) else null
+            }
+            trips.sortedByDescending { it.day } + (pages + comments).sortedByDescending { it.day }
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -325,7 +332,11 @@ private fun NoteSearch() {
         Column(Modifier.fillMaxSize().padding(top = 8.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (list != null && list.isEmpty()) Text(stringResource(R.string.sk_ui_search_none), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = SkUi.size(SkSize.NOTE_SIZE).sp)
             list?.take(200)?.forEach { hit ->
-                SkPill(
+                if (hit.journey != null) SkPill(
+                    hit.text + " · " + Captions.span(hit.journey.first, hit.journey.last, locale), fillWidth = true, opens = true,
+                    icon = Icons.Rounded.Flight, iconTint = SkUi.color(SkRole.ICON_SHARE),
+                ) { openAt(shiroikuma.hyakuman.data.Book.ofJourney(hit.journey.first, hit.journey.last).id, null) }
+                else SkPill(
                     Captions.date(hit.day * Diary.DAY_MS, locale) + " " + Captions.year(hit.day * Diary.DAY_MS, locale) + " · " + hit.text.replace('\n', ' '), fillWidth = true, opens = true,
                     icon = if (hit.page) Icons.Rounded.EditNote else Icons.AutoMirrored.Rounded.Comment, iconTint = SkUi.color(SkRole.ICON_CONTACT),
                 ) { openAt(0, hit.day) }

@@ -70,6 +70,7 @@
     <string name="sk_about_running_for">%1$d日%2$d時間%3$d分</string>
     <string name="sk_about_author">作者</string>
     <string name="sk_about_licence">ライセンス</string>
+    <string name="sk_about_places">地名</string>
     <string name="sk_about_source">GitHub のソースコード</string>
     <string name="sk_about_no_browser">このアドレスを開くブラウザがありません。</string>
     <string name="sk_pv_accent_on_ground">背景の上のアクセント色</string>
@@ -417,12 +418,12 @@
     <string name="reading_follow">日記の設定に従う</string>
     <string name="book_on_this_day">あの年の今日</string>
     <string name="book_years">今日を年毎に</string>
-    <string name="book_any_day">ある日</string>
+    <string name="book_any_day">お楽しみ</string>
     <string name="book_coaster">時の気まぐれ</string>
     <string name="book_kept">記憶したページ</string>
     <string name="book_pages">%1$dページ</string>
     <string name="book_off">本棚から下ろす</string>
-    <string name="journey_name_note">空にすると、旅は再び日付で呼ばれます。</string>
+    <string name="journey_name_note">空にすると、旅は再び訪れた場所の名前で、場所が分からなければ日付で呼ばれます。</string>
     <string name="menu_stay">ここに留まる</string>
     <string name="view_menu">日記を見渡す</string>
     <string name="view_timeline">年表</string>
@@ -432,7 +433,7 @@
     <string name="view_search">メモを検索</string>
     <string name="view_all_months">全ての月</string>
     <string name="view_years_none">この日付の写真はどの年にもありません。</string>
-    <string name="view_search_hint">ページのメモや写真のコメントの言葉</string>
+    <string name="view_search_hint">ページのメモ、写真のコメント、旅の名前の言葉</string>
     <string name="place_progress">写真の撮影場所を読み取り中：%1$d / %2$d</string>
     <string name="sk_ui_sub_shelf_books">自動で並ぶ本</string>
     <string name="set_shelf_today_note">日記全体を、過去の年の今日の日付で開きます。その日付に写真が無い年は、それより前で写真のある最後の日になります。</string>

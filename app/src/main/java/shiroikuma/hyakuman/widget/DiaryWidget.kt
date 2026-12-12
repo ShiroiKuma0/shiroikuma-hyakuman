@@ -85,6 +85,7 @@ class DiaryWidget : AppWidgetProvider() {
                         val perDp = shown.width / (if (wide > 0) wide else 250).toFloat()
                         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                         paint.textSize = SkUi.size(shiroikuma.hyakuman.sk.SkSize.WIDGET_DATE_SIZE) * perDp
+                        SkUi.spoken = shiroikuma.hyakuman.sk.SkLanguage.words(context).resources.configuration.locales[0].language
                         paint.typeface = android.graphics.Typeface.create(shiroikuma.hyakuman.sk.SkFonts.typeface(context, SkUi.font(shiroikuma.hyakuman.sk.SkFont.PAGE)), android.graphics.Typeface.BOLD)
                         val canvas = android.graphics.Canvas(shown)
                         val band = paint.textSize * 1.7f
