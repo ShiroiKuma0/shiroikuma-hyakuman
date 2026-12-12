@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.1+001 — 2026-12-12
+
+### 白い熊 百万瞬間
+
+- The caption of a page no longer cuts its words: a long month or weekday ("listopad 2026")
+  makes the letters smaller until the widest line fits. The letters are measured in the style
+  they are written in, letter spacing included, on the page and in the page picture alike
+  (first in `0.0.0+019`, completed in `0.0.1+001`).
+- "Shown on a page", first under "Pages" on the UI page: a switch each for the month heading,
+  the day, the weekday, the month, the year, the time, the photo count and the note of the
+  page. All are on at first; the preview and the page pictures follow them, and the search
+  finds them (`0.0.0+019`).
+- The month over a page is its name, large, with the year beside it — "Prosinec 2026". The
+  large number before it ("12 Prosinec") read as the twelfth day. Japanese keeps the number,
+  "12月" (`0.0.1+001`).
+- The version is `0.0.1`; its first build, `0.0.1+000`, was `0.0.0+019` under the new number.
+
 ## 0.0.0+018 — 2026-12-12
 
 ### 白い熊 百万瞬間

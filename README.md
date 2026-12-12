@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.0.0+018`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
+**📥 Latest release: [`0.0.1+001`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
 
 </div>
 
@@ -45,6 +45,8 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
   looks set many at once — black with yellow writing, white pages on a wooden bookshelf, or
   white everywhere — and all of it travels, with the diary's index, in Export / Import.
   A search field at the head of that page finds any setting, in all three languages at once.
+  What a page writes about its day — weekday, month, year, time, photo count — is switched on
+  and off there too.
 - Japanese, English and Czech, each complete.
 
 ## Building
