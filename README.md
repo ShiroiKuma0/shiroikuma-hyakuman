@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.0.1+001`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
+**📥 Latest release: [`0.1.0+004`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
 
 </div>
 
@@ -22,10 +22,18 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
 
 - **Photos stay where they are.** The diary is an index of addresses; nothing is copied, and
   nothing leaves the phone. The app has no network permission.
-- **The bookshelf.** The book that holds everything, a book “On this day” on days that have
-  photos of the same date in any year, and books of your own — from a sticky note, from a
-  directory, or from a range of dates. Each can be read by day, by week or without a period,
-  newest or oldest first.
+- **The bookshelf.** The book that holds everything, and books of your own — from a sticky
+  note, from a directory, or from a range of dates. Each can be read by day, by week or without
+  a period, newest or oldest first.
+- **The diary chooses the day.** “On this day” opens at today's date in an earlier year, “On
+  this day, year by year” shows that date in every year, “Any day” opens somewhere by chance,
+  and the “Rollercoaster” goes to another day with every swipe.
+- **Books that collect by themselves.** One for every sticky note in use, one of the remembered
+  pages, and “Journeys”: a book for every run of days away from home, told from where the
+  photos were taken and what their clock was set to. A journey can be given a name.
+- **Looking across the years.** A timeline of how many photos each month and day holds, a
+  calendar with a photo in every day, the same date in every year side by side, and a search
+  of the notes and comments you wrote.
 - **Pages.** A random pick of the period's photos in a random magazine layout, with the date as
   a caption, turned with the curl of paper and its sound, or as a plain slide.
 - **A photo's time is the clock of the place where it was taken**, read from the photo itself,
