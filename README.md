@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.1.1+006`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
+**📥 Latest release: [`0.1.1+014`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
 
 </div>
 
@@ -24,15 +24,21 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
   nothing leaves the phone. The app has no network permission.
 - **The bookshelf.** The book that holds everything, and books of your own — from a sticky
   note, from a directory, or from a range of dates. Each can be read by day, by week or without
-  a period, newest or oldest first. Two fingers make the books larger or smaller.
+  a period, newest or oldest first, and with its own number of photos on a page. Two fingers
+  make the books larger or smaller, a book held and carried is put elsewhere on the shelves,
+  and a search field leaves only the books called so.
 - **The diary chooses the day.** “On this day” opens at today's date in an earlier year, “On
   this day, year by year” shows that date in every year, “Surprise” opens somewhere by chance,
   and the “Rollercoaster” goes to another day with every swipe.
 - **Books that collect by themselves.** One for every sticky note in use, one of the remembered
-  pages, and “Journeys”: a book for every run of days away from home, told from where the
-  photos were taken and what their clock was set to. A journey is called by its places —
-  “Vienna”, “Salzburg · Vienna”, “Austria · Italy” — from a table of towns packed into the app,
-  or by the name you give it.
+  pages, and “Journeys”: a book for every time away from home, from its first photo taken
+  away to its last, told from where the photos were taken and what their clock was set to. A
+  journey is called by its places — “Vienna”, “Salzburg · Vienna”, “Austria · Italy” — from a
+  table of towns packed into the app, or by the name you give it.
+- **Journeys by hand.** “Photos and journeys” shows every photo as small squares under years
+  and months. Mark two photos, and the photos between them are put into a journey, or become
+  one of their own — for the photos that carry no place. A photo is taken out again from its
+  menu.
 - **Looking across the years.** A timeline of how many photos each month and day holds, a
   calendar with a photo in every day, the same date in every year side by side, and a search
   of the notes and comments you wrote, and of the journeys by name.
