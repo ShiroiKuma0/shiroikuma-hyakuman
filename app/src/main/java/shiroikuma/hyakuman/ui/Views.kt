@@ -101,6 +101,7 @@ private fun goTo(day: Long) {
 /** A view with its title bar. */
 @Composable
 fun ViewScreen(view: Int, onBack: () -> Unit) {
+    if (view == Gallery.VIEW) { GalleryScreen(onBack); return }
     val title = stringResource(when (view) { 1 -> R.string.view_timeline; 2 -> R.string.view_calendar; 3 -> R.string.view_years; 5 -> R.string.view_stream; else -> R.string.view_search })
     Column(Modifier.fillMaxSize().background(SkUi.color(SkRole.GROUND))) {
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

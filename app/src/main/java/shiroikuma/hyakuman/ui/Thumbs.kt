@@ -66,7 +66,9 @@ object Thumbs {
         if (degrees % 360 == 0) bitmap else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
 
     private fun isVideo(context: Context, uri: Uri): Boolean =
-        uri.toString().startsWith("content://media/external/video/") || runCatching { context.contentResolver.getType(uri) }.getOrNull()?.startsWith("video/") == true
+        uri.toString().startsWith("content://media/external/video/") ||
+            // A file known by its path tells what it is by its ending.
+            (uri.scheme == "file" && android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(uri.path.orEmpty().substringAfterLast('.', "").lowercase())?.startsWith("video/") == true) || runCatching { context.contentResolver.getType(uri) }.getOrNull()?.startsWith("video/") == true
 
     /** A still of a video, upright, at most [bucket] on its longer side. */
     private fun still(context: Context, uri: Uri, bucket: Int): Bitmap? {

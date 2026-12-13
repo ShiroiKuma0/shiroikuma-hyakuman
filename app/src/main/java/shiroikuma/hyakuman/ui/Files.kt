@@ -1,0 +1,253 @@
+package shiroikuma.hyakuman.ui
+
+import android.content.Context
+import android.content.Intent
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
+import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import shiroikuma.hyakuman.R
+import shiroikuma.hyakuman.data.Library
+import shiroikuma.hyakuman.data.Photo
+import shiroikuma.hyakuman.index.Indexer
+import shiroikuma.hyakuman.sk.SkDialog
+import shiroikuma.hyakuman.sk.SkLanguage
+import shiroikuma.hyakuman.sk.SkPill
+import shiroikuma.hyakuman.sk.SkRole
+import shiroikuma.hyakuman.sk.SkSize
+import shiroikuma.hyakuman.sk.SkToast
+import shiroikuma.hyakuman.sk.SkUi
+import shiroikuma.hyakuman.sk.noteSp
+
+/**
+ * What is done with the files themselves, at 白い熊's command and never otherwise: deleting,
+ * renaming, moving and copying — of the diary's photos and of pictures outside it alike. The
+ * files are reached by their paths, which needs the permission to manage all files. A photo of
+ * the diary that is renamed or moved stays the same photo: the index is told where it lies now.
+ */
+object FileOps {
+    const val DELETE = 1
+    const val RENAME = 2
+    const val MOVE = 3
+    const val COPY = 4
+
+    /** What is about to be done, and with which pictures; null while nothing is asked. */
+    class Ask(val kind: Int, val ids: List<Long>)
+    var ask by mutableStateOf<Ask?>(null)
+
+    /** The permission to manage all files is missing, and is being explained. */
+    var need by mutableStateOf(false)
+
+    fun allowed(): Boolean = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
+
+    fun start(kind: Int, ids: Collection<Long>) {
+        if (ids.isEmpty()) return
+        if (allowed()) ask = Ask(kind, ids.toList()) else need = true
+    }
+
+    /** A path below the shared storage from what the system's picker calls a document: "primary:DCIM/Camera". */
+    private fun fromDocument(id: String): String? {
+        if (':' !in id) return null
+        val volume = id.substringBefore(':')
+        val base = if (volume.equals("primary", ignoreCase = true)) Environment.getExternalStorageDirectory().path else "/storage/$volume"
+        return (base + "/" + id.substringAfter(':')).trimEnd('/')
+    }
+
+    /** Where a picture's file lies, or null where that cannot be told. */
+    fun path(context: Context, photo: Photo): String? = runCatching {
+        val uri = Uri.parse(photo.uri)
+        when {
+            uri.scheme == "file" -> uri.path
+            DocumentsContract.isDocumentUri(context, uri) -> fromDocument(DocumentsContract.getDocumentId(uri))
+            else -> context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }
+    }.getOrNull()
+
+    /** The directory the system's picker gave, as a path. */
+    fun treePath(tree: Uri): String? = runCatching { fromDocument(DocumentsContract.getTreeDocumentId(tree)) }.getOrNull()
+
+    /** Tells the system's index about a file — new, changed or gone — and gives the address the index has for it, if it has one. */
+    private suspend fun scanned(context: Context, path: String): Uri? = withTimeoutOrNull(4000) {
+        suspendCancellableCoroutine { waiting -> MediaScannerConnection.scanFile(context, arrayOf(path), null) { _, uri -> if (waiting.isActive) waiting.resume(uri) } }
+    }
+
+    /** A file of this name where none is yet: "name (2).jpg" where "name.jpg" is taken. */
+    private fun free(wanted: File): File {
+        if (!wanted.exists()) return wanted
+        val stem = wanted.nameWithoutExtension
+        val end = wanted.extension.let { if (it.isEmpty()) "" else ".$it" }
+        var n = 2
+        while (true) { File(wanted.parentFile, "$stem ($n)$end").let { if (!it.exists()) return it }; n++ }
+    }
+
+    private fun copy(from: File, to: File): Boolean = runCatching {
+        from.inputStream().use { input -> to.outputStream().use { input.copyTo(it, 1 shl 16) } }
+        to.setLastModified(from.lastModified())
+        to.length() == from.length()
+    }.getOrElse { runCatching { to.delete() }; false }
+
+    /**
+     * Does [kind] with the pictures [ids]: [name] is the new name of the one that is renamed,
+     * [target] the directory the others are moved or copied to. Off the main thread; says at the
+     * end how many it was done with, and for how many it could not be done.
+     */
+    fun run(context: Context, kind: Int, ids: List<Long>, name: String = "", target: String = "") {
+        val app = context.applicationContext
+        Work.scope.launch {
+            var done = 0
+            var failed = 0
+            val gone = ArrayList<Long>()
+            val moved = ArrayList<Library.Moved>()
+            var outside = false
+            // The index is told where a photo of the diary lies now; a picture outside the diary is found again when its directory is read.
+            suspend fun settled(photo: Photo, from: File, to: File) {
+                MediaScannerConnection.scanFile(app, arrayOf(from.path), null, null)
+                val known = scanned(app, to.path)
+                if (photo.id < 0) { outside = true; return }
+                // Outside the camera's directories the system's address would be taken for a photo that vanished: there the file's own path is the address.
+                val address = if (known != null && "/DCIM/" in to.path) known else Uri.fromFile(to)
+                moved += Library.Moved(photo.id, address.toString(), Indexer.relativeDir(to.path), to.name)
+            }
+            ids.forEach { id ->
+                val photo = anyPhoto(id)
+                val from = photo?.let { path(app, it) }?.let { File(it) }?.takeIf { it.isFile }
+                if (photo == null || from == null) { failed++; return@forEach }
+                val ok = runCatching {
+                    when (kind) {
+                        DELETE -> from.delete().also { if (it) { MediaScannerConnection.scanFile(app, arrayOf(from.path), null, null); if (id > 0) gone += id else outside = true } }
+                        RENAME -> {
+                            // The ending stays the file's own unless one was written.
+                            val wanted = name.trim().replace('/', '_').let { if ('.' in it || from.extension.isEmpty()) it else it + "." + from.extension }
+                            val to = File(from.parentFile, wanted)
+                            if (wanted.isEmpty() || to.exists()) false else from.renameTo(to).also { if (it) settled(photo, from, to) }
+                        }
+                        MOVE -> {
+                            if (from.parentFile?.path == target) true
+                            else { val to = free(File(target, from.name)); (from.renameTo(to) || (copy(from, to) && from.delete())).also { if (it) settled(photo, from, to) } }
+                        }
+                        else -> { val to = free(File(target, from.name)); copy(from, to).also { if (it) scanned(app, to.path) } }
+                    }
+                }.getOrDefault(false)
+                if (ok) done++ else failed++
+            }
+            if (gone.isNotEmpty()) Library.remove(app, gone)
+            if (moved.isNotEmpty()) Library.relocate(app, moved)
+            // What the viewer goes through no longer holds what is gone, or lies elsewhere under another number.
+            if (kind != COPY) Gallery.photos = Gallery.photos.filter { it.id !in ids || (it.id > 0 && kind != DELETE) }
+            if (outside || kind == COPY) Sources.againAll()
+            withContext(Dispatchers.Main) {
+                if (kind == DELETE || kind == MOVE) DeskState.loose.removeAll { it.photo.id in ids && (it.photo.id < 0 || kind == DELETE) }
+                Gallery.picked = emptySet()
+            }
+            val words = SkLanguage.words(app)
+            val said = words.getString(when (kind) { DELETE -> R.string.file_deleted; RENAME -> R.string.file_renamed; MOVE -> R.string.file_moved; else -> R.string.file_copied }, done)
+            SkToast.show(if (failed > 0) said + "  " + words.getString(R.string.file_failed, failed) else said, long = failed > 0)
+        }
+    }
+
+    /** Hands pictures to another app. A photo that is known by its path is first given the address the system's index has for it. */
+    fun share(context: Context, photos: List<Photo>) {
+        if (photos.isEmpty()) return
+        val app = context.applicationContext
+        Nav.keepPages = true
+        Work.scope.launch {
+            val uris = ArrayList<Uri>()
+            photos.forEach { photo -> Uri.parse(photo.uri).let { uri -> if (uri.scheme == "file") uri.path?.let { scanned(app, it) }?.let { uris += it } else uris += uri } }
+            val type = if (photos.all { it.video }) "video/*" else if (photos.none { it.video }) "image/*" else "*/*"
+            val send = (if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]) else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris))
+                .setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val shown = uris.isNotEmpty() && withContext(Dispatchers.Main) { runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+            if (!shown) SkToast.show(SkLanguage.words(app).getString(R.string.sk_diag_no_share), long = true)
+        }
+    }
+}
+
+/** The dialogs of [FileOps], drawn over every screen: the permission, the warning before files are deleted, the new name, and the system's picker for where to. */
+@Composable
+fun FileDialogs() {
+    val context = LocalContext.current
+    val ask = FileOps.ask
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        val asked = FileOps.ask
+        FileOps.ask = null
+        if (tree == null || asked == null) return@rememberLauncherForActivityResult
+        val target = FileOps.treePath(tree)
+        if (target == null || !File(target).isDirectory) SkToast.show(context.getString(R.string.file_no_target), long = true) else FileOps.run(context, asked.kind, asked.ids, target = target)
+    }
+    // Where to is asked by the system's own picker.
+    LaunchedEffect(ask) { if (ask != null && (ask.kind == FileOps.MOVE || ask.kind == FileOps.COPY)) { Nav.keepPages = true; if (runCatching { picker.launch(null) }.isFailure) FileOps.ask = null } }
+
+    if (FileOps.need) SkDialog(
+        onDismiss = { FileOps.need = false }, title = stringResource(R.string.file_access), icon = Icons.Rounded.FolderOpen, iconTint = SkUi.color(SkRole.ICON_SHARE),
+        buttons = {
+            SkPill(stringResource(R.string.sk_cancel)) { FileOps.need = false }
+            SkPill(stringResource(R.string.file_access_open), main = true, opens = true) {
+                FileOps.need = false
+                Nav.keepPages = true
+                val own = Uri.parse("package:" + context.packageName)
+                if (Build.VERSION.SDK_INT >= 30 && runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, own)) }.isFailure)
+                    runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+            }
+        },
+    ) { Text(stringResource(R.string.file_access_note), color = SkUi.color(SkRole.DIALOG_TEXT), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp) }
+
+    if (ask != null && ask.kind == FileOps.DELETE) SkDialog(
+        onDismiss = { FileOps.ask = null }, title = stringResource(R.string.menu_delete), icon = Icons.Rounded.DeleteForever, iconTint = SkUi.color(SkRole.PILL_DESTRUCTIVE), warns = true,
+        buttons = {
+            SkPill(stringResource(R.string.sk_cancel)) { FileOps.ask = null }
+            SkPill(stringResource(R.string.sk_diag_purge_confirm), main = true, destructive = true) { FileOps.ask = null; FileOps.run(context, FileOps.DELETE, ask.ids) }
+        },
+    ) {
+        val one = ask.ids.singleOrNull()?.let { anyPhoto(it) }
+        Text(if (one != null) stringResource(R.string.delete_ask, one.name) else stringResource(R.string.file_delete_ask, ask.ids.size), color = SkUi.color(SkRole.DIALOG_TEXT), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp)
+        if (one != null) Text(one.dir, color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+    }
+
+    if (ask != null && ask.kind == FileOps.RENAME) {
+        val photo = ask.ids.firstOrNull()?.let { anyPhoto(it) }
+        if (photo == null) FileOps.ask = null
+        else {
+            var name by remember(photo.id) { mutableStateOf(photo.name.substringBeforeLast('.', photo.name)) }
+            SkDialog(
+                onDismiss = { FileOps.ask = null }, title = stringResource(R.string.file_rename), icon = Icons.Rounded.Edit, iconTint = SkUi.color(SkRole.ICON_CONTACT),
+                buttons = {
+                    SkPill(stringResource(R.string.sk_cancel)) { FileOps.ask = null }
+                    SkPill(stringResource(R.string.sk_ok), main = true) { FileOps.ask = null; if (name.isNotBlank()) FileOps.run(context, FileOps.RENAME, listOf(photo.id), name = name) }
+                },
+            ) {
+                Text(photo.name, color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+                SkTextField(name, { name = it }, Modifier.padding(top = 8.dp), singleLine = true, hint = stringResource(R.string.book_name_hint))
+                Text(stringResource(R.string.file_rename_note), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp(), modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+}

@@ -41,7 +41,7 @@ object Nav {
     /** The day the open book is to go to, counted from 1970-01-01; the book takes it and sets it back to null. */
     var bookDay by mutableStateOf<Long?>(null)
 
-    /** A view over the shelf or the book: 0 none, 1 the timeline, 2 the calendar, 3 the years side by side, 4 the search of the notes, 5 the stream of every photo. */
+    /** A view over the shelf or the book: 0 none, 1 the timeline, 2 the calendar, 3 the years side by side, 4 the search of the notes, 5 the stream of every photo, 6 the gallery. */
     var view by mutableStateOf(0)
 
     /** The photo a book was opened by — the one on its cover on the shelf: the page of its day shows it, whatever else is drawn. Null where a book was opened otherwise. */
@@ -169,6 +169,7 @@ fun Root(onOpenUi: () -> Unit) {
         else -> ShelfScreen(onOpenBook = { Nav.renew(); Nav.wanted = null; Nav.bookPage = null; Nav.bookId = it; Nav.book = true }, onOpenUi = onOpenUi)
     }
     ActionDialogs()
+    FileDialogs()
 }
 
 /** Runs [block] off the main thread and comes back. */

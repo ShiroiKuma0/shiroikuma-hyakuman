@@ -177,11 +177,7 @@ object Actions {
     fun setHidden(context: Context, id: Long, hidden: Boolean) { Work.scope.launch { Library.setHidden(context.applicationContext, id, hidden) } }
     fun setPinned(context: Context, id: Long, pinned: Boolean) { Work.scope.launch { Library.setPinned(context.applicationContext, id, pinned) } }
 
-    fun sharePhoto(context: Context, photo: Photo) {
-        val send = Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, Uri.parse(photo.uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        Nav.keepPages = true
-        if (runCatching { context.startActivity(Intent.createChooser(send, null)) }.isFailure) SkToast.show(context.getString(R.string.sk_diag_no_share), long = true)
-    }
+    fun sharePhoto(context: Context, photo: Photo) = FileOps.share(context, listOf(photo))
 
     /** Draws [page] large from the original photos and hands the picture to another app. */
     fun sharePage(context: Context, page: DiaryPage) = large(context, page) { bitmap ->
@@ -262,7 +258,7 @@ fun ActionDialogs() {
     val locale = appLocale()
 
     Actions.info?.let { id ->
-        val photo = Library.photo(id)
+        val photo = anyPhoto(id)
         if (photo == null) { Actions.info = null; return@let }
         var comment by remember(id) { mutableStateOf(photo.comment) }
         SkDialog(
@@ -271,7 +267,7 @@ fun ActionDialogs() {
                 SkPill(stringResource(R.string.sk_cancel)) { Actions.info = null }
                 SkPill(stringResource(R.string.sk_ok), main = true) {
                     Actions.info = null
-                    if (comment.trim() != photo.comment) Work.scope.launch { Library.setComment(context.applicationContext, id, comment) }
+                    if (id > 0 && comment.trim() != photo.comment) Work.scope.launch { Library.setComment(context.applicationContext, id, comment) }
                 }
             },
         ) {
@@ -279,7 +275,19 @@ fun ActionDialogs() {
             Text(Captions.fullDate(photo.taken, locale) + "  " + Captions.time(photo.taken), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
             Text(photo.dir, color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
             if (photo.width > 0 && photo.height > 0) Text("${photo.width} × ${photo.height}", color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
-            SkTextField(comment, { comment = it }, Modifier.padding(top = 10.dp), hint = stringResource(R.string.info_comment_hint))
+            // What the file itself says: read when the dialog opens, off the main thread.
+            val details by androidx.compose.runtime.produceState<PhotoDetails?>(null, id) { value = offMain { PhotoDetails.read(context.applicationContext, photo, locale) } }
+            details?.let { found ->
+                @Composable
+                fun Line(label: Int, value: String) { if (value.isNotEmpty()) Text(stringResource(label, value), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp()) }
+                Line(R.string.info_camera, found.camera)
+                Line(R.string.info_exposure, found.exposure)
+                Line(R.string.info_length, found.length)
+                Line(R.string.info_file, found.size)
+                Line(R.string.info_place, found.place)
+            }
+            // A comment is the diary's; a picture outside it has none.
+            if (id > 0) SkTextField(comment, { comment = it }, Modifier.padding(top = 10.dp), hint = stringResource(R.string.info_comment_hint))
         }
     }
 
@@ -470,6 +478,57 @@ fun ActionDialogs() {
         ) {
             Text(stringResource(R.string.delete_ask, photo.name), color = SkUi.color(SkRole.DIALOG_TEXT), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp)
             Text(photo.dir, color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+        }
+    }
+}
+
+/** What a photo's file says about itself, in words: its camera, how it was exposed, how long a video is, how large the file is, and where it was taken. */
+class PhotoDetails(val camera: String, val exposure: String, val length: String, val size: String, val place: String) {
+    companion object {
+        fun read(context: Context, photo: Photo, locale: java.util.Locale): PhotoDetails {
+            val uri = Uri.parse(photo.uri)
+            var camera = ""
+            var exposure = ""
+            var length = ""
+            if (photo.video) runCatching {
+                val film = android.media.MediaMetadataRetriever()
+                try {
+                    film.setDataSource(context, uri)
+                    film.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { ms ->
+                        val seconds = (ms + 500) / 1000
+                        length = if (seconds >= 3600) String.format(java.util.Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) else String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+                    }
+                } finally {
+                    runCatching { film.release() }
+                }
+            }
+            else runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val exif = android.media.ExifInterface(stream)
+                    val make = exif.getAttribute(android.media.ExifInterface.TAG_MAKE).orEmpty().trim()
+                    val model = exif.getAttribute(android.media.ExifInterface.TAG_MODEL).orEmpty().trim()
+                    camera = if (model.startsWith(make, ignoreCase = true)) model else "$make $model".trim()
+                    val parts = ArrayList<String>()
+                    exif.getAttributeDouble(android.media.ExifInterface.TAG_F_NUMBER, 0.0).takeIf { it > 0 }?.let { parts += "f/" + String.format(java.util.Locale.ROOT, "%.1f", it) }
+                    exif.getAttributeDouble(android.media.ExifInterface.TAG_EXPOSURE_TIME, 0.0).takeIf { it > 0 }?.let {
+                        parts += (if (it >= 1) String.format(java.util.Locale.ROOT, "%.1f", it) else "1/" + Math.round(1 / it)) + " s"
+                    }
+                    @Suppress("DEPRECATION")
+                    exif.getAttributeInt(android.media.ExifInterface.TAG_ISO_SPEED_RATINGS, 0).takeIf { it > 0 }?.let { parts += "ISO $it" }
+                    (exif.getAttributeInt(android.media.ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, 0).takeIf { it > 0 }?.toDouble()
+                        ?: exif.getAttributeDouble(android.media.ExifInterface.TAG_FOCAL_LENGTH, 0.0).takeIf { it > 0 })?.let { parts += Math.round(it).toString() + " mm" }
+                    exposure = parts.joinToString(" · ")
+                }
+            }
+            val bytes = runCatching { context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
+            val size = if (bytes > 0) android.text.format.Formatter.formatShortFileSize(context, bytes) else ""
+            var place = ""
+            if (!photo.lat.isNaN() && !photo.lon.isNaN()) {
+                val spot = String.format(java.util.Locale.ROOT, "%.5f, %.5f", photo.lat, photo.lon)
+                val town = runCatching { JourneyNames.towns(context).let { towns -> towns.nearest(photo.lat, photo.lon, 30.0).takeIf { it >= 0 }?.let { towns.name(it, locale.language) } } }.getOrNull()
+                place = if (town.isNullOrEmpty()) spot else "$town · $spot"
+            }
+            return PhotoDetails(camera, exposure, length, size, place)
         }
     }
 }

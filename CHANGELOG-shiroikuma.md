@@ -1,5 +1,111 @@
 # Changelog
 
+## Unreleased
+
+### 白い熊 百万瞬間
+
+The gallery (`0.1.1+015`):
+
+- A gallery of every photo in the diary, opened by an icon of its own at the head of the
+  shelf, first among the icons: squares under the headings of their days — the two newest
+  called "Today" and "Yesterday" — with the number of photos and videos at the head.
+- Two fingers make the squares larger and smaller; the size is kept. While the list moves, a
+  handle at the right edge is dragged through all of it and shows the month it is at.
+- "All photos" and "Albums": an album is a directory the photos lie in, shown by its newest
+  photo, its name and its count; a tap opens it as a gallery of its own.
+- "How the gallery is shown": headings by day, month, year or none; newest or oldest first;
+  photos and videos, photos only or videos only; whether a photo fills its square or is whole
+  in it; and whether the photos hidden from the pages are shown — dimmed and marked — or not.
+  A tap on a heading shuts and opens what stands under it.
+- A photo opened from the gallery is looked at in the viewer, which goes through what the
+  gallery shows, in its order.
+- "Photos and journeys" has the same squares: two fingers change their size there too, and
+  the handle goes through its list.
+
+The desk (`0.1.1+016`):
+
+- The desk: the photos of a source shuffled and laid out as a ground of large and small
+  pictures. A tap on one lays it on top, loose, in an edge, at a size and a tilt of its own;
+  the ground steps back under loose pictures.
+- A loose picture is dragged anywhere, also partly off the screen; turned by a corner, made
+  larger or smaller by an edge, or both with two fingers. Flicked, it flies off, and another
+  picture of the source flies in from the other side, the same way — none twice before all
+  have come.
+- A second tap soon after the first opens a loose picture in the viewer; a finger that rests
+  on it shows its menu ("View", "Put away", and "Import into the diary" for a picture from
+  outside the diary). The back button puts the uppermost picture away.
+- "Shuffle" at the head clears the desk and deals the ground anew. The desk begins empty
+  whenever it is opened.
+- It opens by an icon of its own at the head of the shelf, over what the gallery last showed,
+  and by an icon at the head of the gallery, which changes between squares and desk.
+- The colours of a loose picture's edge and of the shade over the ground are on the UI page,
+  under "Viewer". The edge is yellow, and white in the white looks (`0.1.1+017`).
+- An edge is caught more easily (`0.1.1+017`): the band along the edges that resizes and
+  turns is wider, and reaches a little outside the picture.
+- A corner resizes as well as turns (`0.1.1+018`): dragged away from the middle or towards
+  it, the picture grows or shrinks; dragged around it, it turns.
+
+Directories outside the diary (`0.1.1+016`):
+
+- "Albums" lists, below the albums of the diary, the directories added by hand: read where
+  they lie, with what lies below them, and shown in the gallery and on the desk only. Nothing
+  of them is in the diary, on a page or in a journey.
+- Each of them has a pill of its own at the head of the gallery, beside "All photos" and
+  "Albums" (`0.1.1+019`): a tap shows it, as squares or on the desk, whichever is open.
+- The pills at the head (`0.1.1+021`): "All photos" and "Albums" are round buttons that stand
+  first and stay; after a line come the pills of the sources, which are pushed to the side
+  where they are many. A pill held and let go shows its menu — "Rename" and "Remove the
+  pill", which leaves the directory in the list; held and carried, it is put somewhere else
+  in the row. The list under "Albums" follows the pills' order.
+- "Pill at the head", in the long-touch menu of a directory outside the diary and of an album
+  of the diary, gives it a pill or takes it away. "Rename" there and on the pill gives the
+  source a name of the gallery's own; the directory on the storage keeps its name.
+- A long touch on such a directory: "With subdirectories", "Import into the diary" — the
+  diary's own choosing of what is taken in —, "Read again" and "Remove from the list".
+- A long touch on a picture in such a directory marks it; the marked ones are imported into
+  the diary by a pill at the head. The viewer offers the same for the one picture.
+- A long touch on an album of the diary: "With subdirectories".
+- The strip at the foot of a book has "Gallery" and "Desk", which show the book's photos.
+
+Files (`0.1.1+022`):
+
+- "Rename the file", "Move", "Copy" and "Delete the file from the phone" for the diary's
+  photos and for pictures outside it alike, beside "Information" and "Share": in the menu of
+  a loose picture on the desk, in the viewer's strip at the foot, and as pills at the head of
+  the squares for the pictures that are marked there. Rename and information are for one
+  picture; the others work on all that are marked.
+- A long touch marks a picture in every source now, not only in a directory outside the
+  diary.
+- A photo of the diary that is renamed or moved stays the same photo: its notes, its journeys
+  and the pages remembered with it stay with it.
+- Where to is asked by the system's directory picker. A file whose name is taken at the new
+  place is called "name (2)".
+- The files are reached by their paths, for which the app asks once for the permission to
+  manage all files, in the system's settings. The app still has no permission to use the
+  network.
+- "Share" hands several pictures to another app at once.
+- "Put away" on the desk is called "Take off the desk".
+
+白い熊 写真掃除 (`0.1.1+023`):
+
+- "Clean in 白い熊 写真掃除" hands a directory over to that app, which opens at its bundles: for
+  an album of the diary and for a directory outside it — as a button at the head of the
+  gallery, in the long-touch menu of the directory under "Albums" and of its pill. The
+  directory goes with its "With subdirectories" as it is set here.
+- In the viewer's strip the same hands over the directory of the photo shown, to be opened at
+  the bundle that photo is in.
+- The entry is there only where 白い熊 写真掃除 is installed. Back from it, the directories are
+  read anew, and photos of the diary whose files were put away leave the diary, as at a start.
+
+The viewer (`0.1.1+015`):
+
+- A video plays in the viewer, where it stands: a tap halts it and lets it go on, the line at
+  the foot shows how far it is and is dragged to another moment. A video that cannot be
+  played there is handed to another app, as before.
+- "Information and comment" also says what the file itself holds: the camera, the exposure
+  (aperture, time, ISO, focal length), the length of a video, the size of the file, and the
+  place — the nearest town from the app's own table, and the coordinates.
+
 ## 0.1.1+014 — 2026-12-13
 
 ### 白い熊 百万瞬間

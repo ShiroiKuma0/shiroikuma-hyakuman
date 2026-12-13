@@ -674,6 +674,27 @@ object Library {
         }
     }
 
+    /** Where a photo lies after its file was renamed or moved: its address, its directory and its name. */
+    class Moved(val id: Long, val uri: String, val dir: String, val name: String)
+
+    /** The photos are the same photos, at new places: notes, journeys and remembered pages stay with them. */
+    fun relocate(context: Context, moved: List<Moved>) {
+        if (moved.isEmpty()) return
+        val db = db(context)
+        db.beginTransaction()
+        try {
+            moved.forEach { one ->
+                // An address is one photo's only: whatever else holds this one lies there no longer.
+                db.delete("photos", "uri = ? AND id != ?", arrayOf(one.uri, one.id.toString()))
+                db.update("photos", ContentValues().apply { put("uri", one.uri); put("dir", one.dir); put("name", one.name) }, "id = ?", arrayOf(one.id.toString()))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        load(context)
+    }
+
     private fun change(context: Context, id: Long, values: ContentValues) {
         db(context).update("photos", values, "id = ?", arrayOf(id.toString()))
         load(context)

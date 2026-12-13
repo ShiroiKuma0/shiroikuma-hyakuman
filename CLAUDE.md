@@ -52,7 +52,7 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
 | `index` | `Indexer`: finding photos and videos in the system's index and in a picked directory; the EXIF pass. `Focus`: the pass that finds faces and what stands out. `Places`: the pass that reads where a photo was taken and its clock's zone |
 | `crop` | `Saliency`: where the eye goes in a picture; pure Kotlin, unit-tested |
 | `widget` | the home-screen widget |
-| `ui` | bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the books the diary puts on the shelf by itself (`Wander`), the timeline, calendar, years side by side and search of the notes (`Views`), the stream of every photo, from which runs of photos are put into journeys, and the journeys made by hand (`Stream`: `ByHand`, `Trips`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
+| `ui` | bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the books the diary puts on the shelf by itself (`Wander`), the timeline, calendar, years side by side and search of the notes (`Views`), the stream of every photo, from which runs of photos are put into journeys, and the journeys made by hand (`Stream`: `ByHand`, `Trips`), the gallery of every photo and of the albums, with the grid whose squares two fingers resize (`Gallery`: `PinchGrid`), the desk of shuffled, loose pictures (`Desk`), the directories that are looked at without being in the diary (`Sources`), the hand-over of a directory to 白い熊 写真掃除 (`Soji`: an explicit intent with `path`, `deep` and `photo`; nothing comes back), what is done with the files themselves at a command — delete, rename, move, copy, share (`Files`: `FileOps`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
 | `sk` | the theme: colour roles, sizes, fonts, pills, switches, dialogs, menus, rows, the UI page, Export / Import, app language (from 白い熊 時間) |
 | `diag` | diagnostics: the index trace and the work trace (faces, widget, PDF, page pictures, backup), each behind a switch that is off by default |
 
@@ -62,7 +62,11 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
 
 ## Rules of this app
 
-- **Photos are indexed where they lie and never copied.** The index holds addresses.
+- **Photos are indexed where they lie and never copied.** The index holds addresses. The diary
+  never copies, moves, renames or deletes a file of its own accord; 白い熊 does, by a command
+  (`FileOps`), and a renamed or moved photo of the diary stays the same photo (`Library.relocate`).
+  A photo moved out of the camera's directories is addressed by its path (`file:`), not by the
+  system's index, or `Indexer.dropVanished` would take it for gone.
 - **A photo's time is the wall clock of the place where it was taken**, kept as milliseconds as
   if that clock showed UTC (`Shot.taken`). It comes from the photo's own EXIF data; the system's
   index only gives a first guess. Never convert it through the phone's time zone.
@@ -83,6 +87,11 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
   done by hand is kept in the preferences as runs of time, never as photo ids.
 - **How one book is read** (`Reading`): a book made by hand keeps it in the index, one the
   diary made in the preferences; a journey of one day shows every photo unless set otherwise.
+- **The app may manage all files** (`MANAGE_EXTERNAL_STORAGE`), for `FileOps` only: files are
+  reached by their paths. Reading photos does not depend on it.
 - **The app has no permission to use the network.** A journey's name comes from the table of
   towns packed into the app, never from a geocoder.
+- **A directory outside the diary is never in the index** (`Sources`): it is read where it lies,
+  once per start, and its pictures have numbers below zero that mean nothing after the app was
+  closed. Only "Import into the diary" makes photos of them. Look a picture up with `anyPhoto`.
 - No file written on the phone ends in `.log`.

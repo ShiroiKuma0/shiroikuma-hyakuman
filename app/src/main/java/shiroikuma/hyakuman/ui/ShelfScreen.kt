@@ -8,6 +8,8 @@ import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -149,6 +151,12 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), color = SkUi.color(SkRole.BAR_TOP_TITLE), fontSize = (SkUi.size(SkSize.HEADING_SIZE) + 2).sp,
                 fontWeight = FontWeight(SkUi.size(SkSize.HEADING_WEIGHT)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // The gallery: every photo, as squares under their days.
+            Icon(Icons.Rounded.PhotoLibrary, stringResource(R.string.gallery_title), tint = SkUi.color(SkRole.ICON_BUTTON),
+                modifier = Modifier.skIconFrame().clip(CircleShape).clickable { Gallery.desk = false; Nav.view = Gallery.VIEW }.padding(10.dp).size(24.dp))
+            // The desk: the same photos shuffled, to be picked up and flicked away. It opens over what the gallery last showed.
+            Icon(Icons.Rounded.Style, stringResource(R.string.desk_title), tint = SkUi.color(SkRole.ICON_BUTTON),
+                modifier = Modifier.skIconFrame().clip(CircleShape).clickable { Gallery.open(Gallery.source, desk = true) }.padding(10.dp).size(24.dp))
             // The views over the whole diary, and the search of what was written by hand.
             Box {
                 Icon(Icons.Rounded.Explore, stringResource(R.string.view_menu), tint = SkUi.color(SkRole.ICON_BUTTON),

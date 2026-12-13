@@ -138,6 +138,8 @@ enum class SkRole(val key: String, val group: SkGroup, val default: Int, @String
     VIEWER_GROUND("viewer_ground", SkGroup.VIEWER, Sk.BLACK, R.string.sk_role_viewer_ground),
     VIEWER_COUNT("viewer_count", SkGroup.VIEWER, Sk.YELLOW, R.string.sk_role_viewer_count),
     VIEWER_DATE("viewer_date", SkGroup.VIEWER, Sk.DIM_GOLD, R.string.sk_role_viewer_date),
+    DESK_EDGE("desk_edge", SkGroup.VIEWER, Sk.YELLOW, R.string.sk_role_desk_edge),
+    DESK_SHADE("desk_shade", SkGroup.VIEWER, Sk.BLACK, R.string.sk_role_desk_shade),
 
     // Sticky notes: sixteen colours
     NOTE_1("note_1", SkGroup.NOTES, Sk.NOTE[0], R.string.sk_role_note_1),
@@ -264,6 +266,8 @@ object SkPaper {
         SkRole.SHELF_GROUND to Sk.WALL, SkRole.SHELF_SEAM to Sk.WALL_SEAM, SkRole.SHELF_PLANK to Sk.WOOD, SkRole.SHELF_EDGE to Sk.WOOD_LIGHT,
         SkRole.SHELF_SHADOW to Sk.BLACK, SkRole.SHELF_BRACKET to Sk.STEEL,
         SkRole.COVER_FRAME to Sk.BLACK, SkRole.COVER_TITLE to Sk.WHITE, SkRole.COVER_COUNT to Sk.PALE_GREY,
+        // A loose picture on the desk lies in a white edge, like a print.
+        SkRole.DESK_EDGE to Sk.WHITE,
     )
 
     /** After an update: white paper chosen in an earlier build gets the roles that build did not have yet. */

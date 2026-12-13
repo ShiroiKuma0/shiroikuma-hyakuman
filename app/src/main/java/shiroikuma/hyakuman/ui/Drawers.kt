@@ -28,6 +28,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.FileCopy
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.BookmarkAdd
@@ -218,7 +223,7 @@ fun NoteTags(notes: Set<Int>, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Pills(content: @Composable () -> Unit) {
+fun Pills(content: @Composable () -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -263,6 +268,8 @@ fun BookPills(page: DiaryPage?, close: () -> Unit, onView: (Int) -> Unit, onStay
         SkPill(stringResource(R.string.view_calendar), opens = true, icon = Icons.Rounded.CalendarMonth, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView(2) }
         SkPill(stringResource(R.string.view_years), opens = true, icon = Icons.Rounded.ViewWeek, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView(3) }
         if (page != null) PagePills(page, close)
+        SkPill(stringResource(R.string.gallery_title), opens = true, icon = Icons.Rounded.PhotoLibrary, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); Gallery.open("b:${Nav.bookId}", desk = false) }
+        SkPill(stringResource(R.string.desk_title), opens = true, icon = Icons.Rounded.Style, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); Gallery.open("b:${Nav.bookId}", desk = true) }
         SkPill(stringResource(R.string.menu_slideshow), icon = Icons.Rounded.Slideshow, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onSlideshow() }
         SkPill(stringResource(R.string.menu_pdf), opens = true, icon = Icons.Rounded.PictureAsPdf, iconTint = share) { close(); onPdf() }
         if (own) SkPill(stringResource(R.string.menu_reading), opens = true, icon = Icons.Rounded.Tune, iconTint = other) { close(); Actions.reading = true }
@@ -294,7 +301,18 @@ fun PhotoPills(photo: Photo, close: () -> Unit, onView: (() -> Unit)? = null) {
         if (journey != null) SkPill(stringResource(R.string.menu_out_of_journey), icon = Icons.Rounded.FlightLand, iconTint = SkUi.color(SkRole.ICON_BLOCK)) {
             close(); ByHand.add(photo.taken, photo.taken, journey, free = false, out = true)
         }
+        FilePills(photo.id, close)
+        SojiPill(photo, close)
         SkPill(stringResource(R.string.menu_remove), opens = true, destructive = true, icon = Icons.Rounded.RemoveCircleOutline, iconTint = red) { close(); Actions.remove = photo.id }
-        SkPill(stringResource(R.string.menu_delete), opens = true, destructive = true, icon = Icons.Rounded.DeleteForever, iconTint = red) { close(); Actions.delete = photo.id }
+        SkPill(stringResource(R.string.menu_delete), opens = true, destructive = true, icon = Icons.Rounded.DeleteForever, iconTint = red) { close(); FileOps.start(FileOps.DELETE, listOf(photo.id)) }
     }
+}
+
+/** The pills for a picture's file: its name, and where it lies. */
+@Composable
+fun FilePills(id: Long, close: () -> Unit) {
+    val other = SkUi.color(SkRole.ICON_CONTACT)
+    SkPill(stringResource(R.string.file_rename), opens = true, icon = Icons.Rounded.DriveFileRenameOutline, iconTint = other) { close(); FileOps.start(FileOps.RENAME, listOf(id)) }
+    SkPill(stringResource(R.string.file_move), opens = true, icon = Icons.AutoMirrored.Rounded.DriveFileMove, iconTint = other) { close(); FileOps.start(FileOps.MOVE, listOf(id)) }
+    SkPill(stringResource(R.string.file_copy), opens = true, icon = Icons.Rounded.FileCopy, iconTint = other) { close(); FileOps.start(FileOps.COPY, listOf(id)) }
 }

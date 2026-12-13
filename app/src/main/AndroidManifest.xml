@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
     <!-- The photos are read where they lie. Below Android 13 the storage permission covers them. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -8,8 +8,16 @@
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
+    <!-- Renaming, moving, copying and deleting files, at a command only: the files are reached by their paths. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+
     <!-- The notice that stays while a diagnostic recording is on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 白い熊 写真掃除, to which a directory is handed over: asked whether it is installed. -->
+    <queries>
+        <package android:name="shiroikuma.shashinsoji" />
+    </queries>
 
     <application
         android:name=".HyakumanApp"

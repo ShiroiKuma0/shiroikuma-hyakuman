@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -262,9 +261,10 @@ fun PhotoStream() {
             Text(stringResource(R.string.stream_none), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp, modifier = Modifier.padding(24.dp))
             return@Column
         }
-        val side = 58.dp
-        val px = with(LocalDensity.current) { side.roundToPx() }
-        LazyVerticalGrid(GridCells.Adaptive(side), Modifier.fillMaxSize(), state = Stream.grid) {
+        PinchGrid(Stream.grid, Gallery.STREAM_CELL, 58, list.size, label = { i ->
+            when (val tile = list.getOrNull(i)) { is Tile.Month -> tile.taken; is Tile.Shot -> tile.photo.taken; is Tile.Year -> java.time.LocalDate.of(tile.year, 12, 1).toEpochDay() * Diary.DAY_MS; else -> null }?.let { Captions.monthYear(it, locale) }
+        }) { columns, px, side ->
+        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), state = Stream.grid) {
             items(list, key = { it.key }, span = { if (it is Tile.Shot) GridItemSpan(1) else GridItemSpan(maxLineSpan) }, contentType = { it::class }) { tile ->
                 when (tile) {
                     is Tile.Year -> Row(
@@ -294,11 +294,12 @@ fun PhotoStream() {
                                 },
                         ) {
                             PhotoImage(tile.photo, px, Modifier.fillMaxSize().then(if (marked && !end) Modifier.padding(3.dp) else Modifier))
-                            if (tile.photo.video) PlayMark(Modifier.align(Alignment.Center), 20.dp)
+                            if (tile.photo.video) PlayMark(Modifier.align(Alignment.Center), side * 0.34f)
                         }
                     }
                 }
             }
+        }
         }
     }
     if (adding && run != null && days != null) {

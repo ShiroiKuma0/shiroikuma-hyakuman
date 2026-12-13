@@ -45,7 +45,7 @@ object Indexer {
         LocalDateTime.ofInstant(Instant.ofEpochMilli(utcMillis), ZoneId.systemDefault()).toEpochSecond(ZoneOffset.UTC) * 1000
 
     /** The directory of [path] below the shared storage: "DCIM/Camera". */
-    private fun relativeDir(path: String): String {
+    fun relativeDir(path: String): String {
         val parent = path.substringBeforeLast('/', "")
         val marker = parent.indexOf("/0/")
         return if (parent.startsWith("/storage/emulated/") && marker >= 0) parent.substring(marker + 3) else parent.removePrefix("/storage/").substringAfter('/', parent)
