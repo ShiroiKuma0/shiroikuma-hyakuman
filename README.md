@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.1.1+014`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
+**📥 Latest release: [`0.1.1+023`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
 
 </div>
 
@@ -20,8 +20,21 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
 
 ## What it does
 
-- **Photos stay where they are.** The diary is an index of addresses; nothing is copied, and
-  nothing leaves the phone. The app has no network permission.
+- **Photos stay where they are.** The diary is an index of addresses; it copies nothing of its
+  own accord, and nothing leaves the phone. The app has no network permission.
+- **A gallery, too.** Every photo as squares under the headings of their days, made larger and
+  smaller with two fingers, with a handle that runs through all of it; albums by directory;
+  and directories outside the diary, looked at where they lie without entering it, each with a
+  pill of its own at the head.
+- **The desk.** The photos of a source shuffled into a ground of large and small pictures. Tap
+  one and it lies on top, loose: drag it anywhere, turn it by a corner, resize it by an edge,
+  flick it away — and another flies in from the other side.
+- **Files, at your command.** Rename, move, copy, delete and share, one picture or all that
+  are marked. A photo of the diary that is renamed or moved stays the same photo, with its
+  notes, journeys and remembered pages.
+- **Cleaning.** A directory is handed over to
+  [白い熊 写真掃除](https://github.com/ShiroiKuma0/shiroikuma-shashinsoji), which bundles shots of
+  the same scene and puts the weaker ones away.
 - **The bookshelf.** The book that holds everything, and books of your own — from a sticky
   note, from a directory, or from a range of dates. Each can be read by day, by week or without
   a period, newest or oldest first, and with its own number of photos on a page. Two fingers
@@ -56,7 +69,7 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
   page, turning it, a cover for each book.
 - **Out of the app.** A page as a picture drawn again from the original photos, pages as a PDF,
   a slideshow, a home-screen widget.
-- **Videos** stand among the photos as stills with a play mark; another app plays them.
+- **Videos** stand among the photos as stills with a play mark, and play in the viewer.
 - **The look is yours.** Every colour, size and font is a role on the app's UI page. Three
   looks set many at once — black with yellow writing, white pages on a wooden bookshelf, or
   white everywhere — and all of it travels, with the diary's index, in Export / Import.
