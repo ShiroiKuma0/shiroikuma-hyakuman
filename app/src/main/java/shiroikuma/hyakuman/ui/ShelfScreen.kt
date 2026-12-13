@@ -1,6 +1,11 @@
 package shiroikuma.hyakuman.ui
 
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Search
@@ -122,10 +127,24 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var views by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
-    var naming by remember { mutableStateOf<Long?>(null) }
+    // The key a journey's name is kept under, while it is being written.
+    var naming by remember { mutableStateOf<String?>(null) }
+    var undoing by remember { mutableStateOf<Int?>(null) }
     var renaming by remember { mutableStateOf<shiroikuma.hyakuman.data.Book?>(null) }
     var deleting by remember { mutableStateOf<shiroikuma.hyakuman.data.Book?>(null) }
     val photos = Library.photos
+    // The book that is held, by its key; how far the finger has carried it, where the finger is, and how far the shelf was scrolled when it was taken.
+    var holding by remember { mutableStateOf<String?>(null) }
+    var lifted by remember { mutableStateOf(false) }
+    var carried by remember { mutableStateOf(Offset.Zero) }
+    var finger by remember { mutableStateOf(Offset.Zero) }
+    var takenAt by remember { mutableStateOf(0) }
+    // The place the carried book would stand at, counted along the shelves.
+    var target by remember { mutableStateOf(0) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val scroll = rememberScrollState()
+    val drop = remember { Drop() }
+    val query = Nav.shelfQuery
     Column(Modifier.fillMaxSize().background(SkUi.color(SkRole.GROUND))) {
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), color = SkUi.color(SkRole.BAR_TOP_TITLE), fontSize = (SkUi.size(SkSize.HEADING_SIZE) + 2).sp,
@@ -139,6 +158,7 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
                     SkMenuItem(stringResource(R.string.view_calendar), { views = false; Nav.view = 2 }, icon = Icons.Rounded.CalendarMonth, tint = SkRole.ICON_VIEW, opens = true)
                     SkMenuItem(stringResource(R.string.view_years), { views = false; Nav.view = 3 }, icon = Icons.Rounded.ViewWeek, tint = SkRole.ICON_VIEW, opens = true)
                     SkMenuItem(stringResource(R.string.view_search), { views = false; Nav.view = 4 }, icon = Icons.Rounded.Search, tint = SkRole.ICON_CONTACT, opens = true)
+                    SkMenuItem(stringResource(R.string.view_stream), { views = false; Nav.view = 5 }, icon = Icons.Rounded.Flight, tint = SkRole.ICON_SHARE, opens = true)
                 }
             }
             Icon(Icons.Rounded.LibraryAdd, stringResource(R.string.book_new), tint = SkUi.color(SkRole.ICON_BUTTON),
@@ -153,6 +173,13 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             }
             Icon(Icons.Rounded.Settings, stringResource(R.string.sk_ui_title), tint = SkUi.color(SkRole.ICON_BUTTON),
                 modifier = Modifier.skIconFrame().clip(CircleShape).combinedClickable(onLongClick = onOpenUi, onClick = onOpenUi).padding(10.dp).size(24.dp))
+        }
+        // The books are looked for by what they are called.
+        Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 12.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Search, null, tint = SkUi.color(SkRole.ICON_VIEW), modifier = Modifier.padding(end = 8.dp).size(22.dp))
+            SkTextField(query, { Nav.shelfQuery = it }, Modifier.weight(1f), singleLine = true, hint = stringResource(R.string.shelf_search_hint))
+            if (query.isNotEmpty()) Icon(Icons.Rounded.Close, stringResource(R.string.sk_ui_search_clear), tint = SkUi.color(SkRole.ICON_BUTTON),
+                modifier = Modifier.padding(start = 2.dp).skIconFrame().clip(CircleShape).clickable { Nav.shelfQuery = "" }.padding(10.dp).size(24.dp))
         }
         // At the very first start the permission is asked for, so that the diary can fill itself.
         val context = LocalContext.current
@@ -178,18 +205,35 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
         var widest by remember { mutableStateOf(0f) }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(SkUi.color(SkRole.SHELF_GROUND)).pointerInput(Unit) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var at = down.position
+                var from: Offset? = null
                 do {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.changes.count { it.pressed } >= 2 && widest > 0f) {
+                    val now = event.changes.firstOrNull { it.id == down.id }?.position ?: at
+                    if (holding != null) {
+                        // A book that was held goes with the finger; the shelf below neither scrolls nor takes a tap meanwhile.
+                        val start = from ?: at.also { from = it }
+                        finger = now
+                        carried = now - start
+                        target = drop.slot(now)
+                        if (!lifted && carried.getDistance() > viewConfiguration.touchSlop) lifted = true
+                        event.changes.forEach { it.consume() }
+                    } else if (event.changes.count { it.pressed } >= 2 && widest > 0f) {
                         val now = live ?: SkUi.dp(SkSize.COVER_WIDTH).value.coerceAtMost(widest * COVER_WIDEST)
                         live = (now * event.calculateZoom()).coerceIn(COVER_NARROWEST, widest * COVER_WIDEST)
                         // The shelf below neither scrolls nor takes a tap or a hold while two fingers are on it.
                         event.changes.forEach { it.consume() }
                     }
+                    at = now
                 } while (event.changes.any { it.pressed })
                 // The width the fingers left is kept: it is "Cover width" of the UI page.
                 live?.let { SkUi.setSize(SkSize.COVER_WIDTH, it.roundToInt()); live = null }
+                // A book let go where it was held shows what can be done with it; one that was carried stands where it was let go.
+                holding?.let { key ->
+                    if (lifted) drop.at(key) else menuFor = key
+                    holding = null; lifted = false; carried = Offset.Zero
+                }
             }
         }) {
             widest = maxWidth.value
@@ -216,36 +260,111 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             val locale = appLocale()
             val Book = shiroikuma.hyakuman.data.Book
             fun dated(day: Long) = Captions.date(day * shiroikuma.hyakuman.diary.Diary.DAY_MS, locale) + " " + Captions.year(day * shiroikuma.hyakuman.diary.Diary.DAY_MS, locale)
-            val own = ArrayList<@Composable () -> Unit>()
+            val abroadOnly = AppState.bool(ShelfOff.ABROAD, false)
+            val abroad = JourneyNames.found.let { found -> remember(found) { found.associate { it.first to it.abroad } } }
+            // A book on the shelf: the key it is known by, the words it is found by, and its cover.
+            val natural = ArrayList<Stood>()
+            @Composable
+            fun stand(key: String, title: String, count: String, photo: shiroikuma.hyakuman.data.Photo?, onRename: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, onOff: (() -> Unit)? = null, onClick: () -> Unit) =
+                Cover(title, count, photo, coverWidth, onRename, onDelete, onOff, menu = menuFor == key, onMenu = { menuFor = null },
+                    onHold = { if (Nav.shelfQuery.isBlank()) { takenAt = scroll.value; holding = key } else menuFor = key }, onClick = onClick)
+            if (Library.loaded) {
+                val all = stringResource(R.string.book_all)
+                natural += Stood("all", all) { stand("all", all, stringResource(R.string.book_count, visible), cover) { if (visible > 0) onOpenBook(0) } }
+            }
             if (made != null && made.count > 0) {
                 val today1 = made.today
-                if (today1 != null && ShelfOff.TODAY !in off) own += { Cover(stringResource(R.string.book_on_this_day), dated(today1), made.todayPhoto, coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.TODAY, true) }) { openAt(0, today1) } }
-                if (today.isNotEmpty() && ShelfOff.YEARS !in off) own += { Cover(stringResource(R.string.book_years), stringResource(R.string.book_count, today.size), today.last(), coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.YEARS, true) }) { onOpenBook(Book.OnThisDay.id) } }
+                if (today1 != null && ShelfOff.TODAY !in off) stringResource(R.string.book_on_this_day).let { title ->
+                    natural += Stood(ShelfOff.TODAY, title) { stand(ShelfOff.TODAY, title, dated(today1), made.todayPhoto, onOff = { ShelfOff.set(ShelfOff.TODAY, true) }) { openAt(0, today1, made.todayPhoto?.id) } }
+                }
+                if (today.isNotEmpty() && ShelfOff.YEARS !in off) stringResource(R.string.book_years).let { title ->
+                    natural += Stood(ShelfOff.YEARS, title) { stand(ShelfOff.YEARS, title, stringResource(R.string.book_count, today.size), today.last(), onOff = { ShelfOff.set(ShelfOff.YEARS, true) }) { onOpenBook(Book.OnThisDay.id) } }
+                }
                 val any = made.any
-                if (any != null && ShelfOff.ANY !in off) own += { Cover(stringResource(R.string.book_any_day), dated(any), made.anyPhoto, coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.ANY, true) }) { openAt(0, any) } }
-                if (ShelfOff.COASTER !in off) own += { Cover(stringResource(R.string.book_coaster), stringResource(R.string.book_count, made.count), made.coaster, coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.COASTER, true) }) { onOpenBook(Book.Coaster.id) } }
-                if (Library.kept.isNotEmpty() && ShelfOff.KEPT !in off) own += { Cover(stringResource(R.string.book_kept), stringResource(R.string.book_pages, Library.kept.size), made.kept, coverWidth, null, null, onOff = { ShelfOff.set(ShelfOff.KEPT, true) }) { onOpenBook(Book.KeptPages.id) } }
+                if (any != null && ShelfOff.ANY !in off) stringResource(R.string.book_any_day).let { title ->
+                    natural += Stood(ShelfOff.ANY, title) { stand(ShelfOff.ANY, title, dated(any), made.anyPhoto, onOff = { ShelfOff.set(ShelfOff.ANY, true) }) { openAt(0, any, made.anyPhoto?.id) } }
+                }
+                if (ShelfOff.COASTER !in off) stringResource(R.string.book_coaster).let { title ->
+                    natural += Stood(ShelfOff.COASTER, title) { stand(ShelfOff.COASTER, title, stringResource(R.string.book_count, made.count), made.coaster, onOff = { ShelfOff.set(ShelfOff.COASTER, true) }) {
+                        // The rollercoaster sets out from the photo on its cover.
+                        val first = made.coaster
+                        if (first != null) openAt(Book.Coaster.id, shiroikuma.hyakuman.diary.Diary.dayOf(first.taken, AppState.int(AppState.DAY_START, 0)), first.id) else onOpenBook(Book.Coaster.id)
+                    } }
+                }
+                if (Library.kept.isNotEmpty() && ShelfOff.KEPT !in off) stringResource(R.string.book_kept).let { title ->
+                    natural += Stood(ShelfOff.KEPT, title) { stand(ShelfOff.KEPT, title, stringResource(R.string.book_pages, Library.kept.size), made.kept, onOff = { ShelfOff.set(ShelfOff.KEPT, true) }) { onOpenBook(Book.KeptPages.id) } }
+                }
                 // A sticky note that is on photos has its book, unless one was made of it by hand.
                 if (ShelfOff.NOTES !in off) made.notes.filter { (note, _, _) -> "n$note" !in off && further.none { it.kind == Book.NOTE && it.arg == note.toString() } }.forEach { (note, count, photo) ->
-                    own += { Cover(noteLabel(note), stringResource(R.string.book_count, count), photo, coverWidth, null, null, onOff = { ShelfOff.set("n$note", true) }) { onOpenBook(Book.ofNote(note).id) } }
+                    val title = noteLabel(note)
+                    natural += Stood("n$note", title) { stand("n$note", title, stringResource(R.string.book_count, count), photo, onOff = { ShelfOff.set("n$note", true) }) { onOpenBook(Book.ofNote(note).id) } }
                 }
             }
-            val journeys = ArrayList<@Composable () -> Unit>()
-            if (made != null && ShelfOff.JOURNEYS !in off) made.journeys.filter { "j${it.first.first}" !in off }.forEach { (journey, count, photo) ->
-                // A journey carries the name it was given, or that of its places, with its dates below; without either, its dates.
-                val named = journeyTitle(journey.first, locale)
-                journeys += { Cover(named.ifEmpty { Captions.span(journey.first, journey.last, locale) }, if (named.isEmpty()) stringResource(R.string.book_count, count) else Captions.span(journey.first, journey.last, locale), photo, coverWidth, { naming = journey.first }, null, onOff = { ShelfOff.set("j${journey.first}", true) }) { onOpenBook(Book.ofJourney(journey.first, journey.last).id) } }
-            }
-            val books: List<@Composable () -> Unit> = if (!Library.loaded) emptyList() else listOf<@Composable () -> Unit>(
-                { Cover(stringResource(R.string.book_all), stringResource(R.string.book_count, visible), cover, coverWidth, null, null) { if (visible > 0) onOpenBook(0) } },
-            ) + own + further.map { book ->
-                {
+            if (Library.loaded) further.forEach { book ->
+                natural += Stood("b${book.id}", book.name) {
                     val own = remember(book.id, book.arg, Library.revision, notes) { Library.photosOf(book).filter { !it.hidden } }
-                    Cover(book.name, stringResource(R.string.book_count, own.size), Library.photo(book.cover) ?: own.lastOrNull(), coverWidth, { renaming = book }, { deleting = book }) {
+                    stand("b${book.id}", book.name, stringResource(R.string.book_count, own.size), Library.photo(book.cover) ?: own.lastOrNull(), { renaming = book }, { deleting = book }) {
                         if (own.isNotEmpty()) onOpenBook(book.id) else SkToast.show(context.getString(R.string.book_empty))
                     }
                 }
-            } + journeys
+            }
+            if (Library.loaded && made != null && ShelfOff.JOURNEYS !in off) made.journeys.filter { "j${it.first.first}" !in off && (!abroadOnly || abroad[it.first.first] != false) }.forEach { (journey, count, photo) ->
+                // A journey carries the name it was given, or that of its places, with its dates below; without either, its dates.
+                val named = journeyTitle(journey.first, locale)
+                val dates = Captions.span(journey.first, journey.last, locale)
+                val key = "j${journey.first}"
+                // It is found by what it is called here, by its places as the world writes them, and by its dates.
+                val places = JourneyNames.found.firstOrNull { it.first == journey.first }?.title?.let { JourneyNames.text(it, java.util.Locale.ROOT) }.orEmpty()
+                natural += Stood(key, "$named $places $dates", journey.first) {
+                    stand(key, named.ifEmpty { dates }, if (named.isEmpty()) stringResource(R.string.book_count, count) else dates, photo, { naming = "journey_name_${journey.first}" }, onOff = { ShelfOff.set(key, true) }) { onOpenBook(Book.ofJourney(journey.first, journey.last).id) }
+                }
+            }
+            // The journeys made by hand stand among the others, each where its days put it.
+            if (Library.loaded && made != null && ShelfOff.JOURNEYS !in off) made.hands.filter { "h${it.n}" !in off }.forEach { hand ->
+                val key = "h${hand.n}"
+                val named = Trips.name(hand.n)
+                val dates = Captions.span(hand.first, hand.last, locale)
+                val at = natural.indexOfFirst { it.first in 0 until hand.first }.let { if (it < 0) natural.size else it }
+                natural.add(at, Stood(key, "$named $dates", hand.first) {
+                    stand(key, named.ifEmpty { dates }, if (named.isEmpty()) stringResource(R.string.book_count, hand.count) else dates, hand.cover, { naming = "hand_name_${hand.n}" }, { undoing = hand.n }, { ShelfOff.set(key, true) }) { onOpenBook(Book.ofHand(hand.n).id) }
+                })
+            }
+            // The order they were put in by hand; then, while one is looked for, only those that are called so.
+            val saved = AppState.list(ShelfOff.ORDER)
+            val keys = natural.map { it.key }
+            val order = remember(keys, saved) { shiroikuma.hyakuman.diary.ShelfOrder.arrange(keys, saved) }
+            val ordered = natural.associateBy { it.key }.let { byKey -> order.mapNotNull { byKey[it] } }
+            val words = remember(query) { shiroikuma.hyakuman.sk.skFold(query).split(Regex("\\s+")).filter { it.isNotEmpty() } }
+            val found = if (words.isEmpty()) ordered else ordered.filter { book -> shiroikuma.hyakuman.sk.skFold(book.words).let { folded -> words.all { it in folded } } }
+            // Where the covers stand, in pixels of the shelves' whole length: a place is as wide as its share of a shelf, and one shelf lies a shelf's height below the other.
+            val density = LocalDensity.current
+            val placePx = with(density) { place.toPx() }
+            val shelfPx = with(density) { shelfHeight.toPx() }
+            val firstPx = with(density) { (top - above).toPx() }
+            fun slotAt(point: Offset): Int {
+                val row = kotlin.math.floor((point.y + scroll.value - firstPx) / shelfPx).toInt().coerceAtLeast(0)
+                val column = (point.x / placePx).toInt().coerceIn(0, perShelf - 1)
+                return (row * perShelf + column).coerceIn(0, (found.size - 1).coerceAtLeast(0))
+            }
+            // While a book is carried, the others make room where it would stand.
+            val from = if (lifted) found.indexOfFirst { it.key == holding } else -1
+            val to = if (from >= 0) target.coerceIn(0, found.lastIndex) else -1
+            val books = if (from >= 0) shiroikuma.hyakuman.diary.ShelfOrder.moved(found, from, to) else found
+            drop.slot = { slotAt(it) }
+            drop.at = { key ->
+                val was = found.indexOfFirst { it.key == key }
+                if (was >= 0) AppState.set(ShelfOff.ORDER, shiroikuma.hyakuman.diary.ShelfOrder.moved(found, was, slotAt(finger)).map { it.key })
+            }
+            // Carried to the head or the foot of the screen, the shelves move on under the book.
+            val brink = with(density) { 72.dp.toPx() }
+            val tall = constraints.maxHeight
+            LaunchedEffect(lifted) {
+                while (lifted) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    val past = when { finger.y < brink -> finger.y - brink; finger.y > tall - brink -> finger.y - (tall - brink); else -> 0f }
+                    if (past != 0f) { scroll.scrollBy(past * 0.2f); target = slotAt(finger) }
+                }
+            }
             // Shelves down to the foot of the screen, whether books stand on them or not.
             val shelves = maxOf((books.size + perShelf - 1) / perShelf, kotlin.math.ceil((maxHeight + above - top) / shelfHeight).toInt(), 2)
             val seam = SkUi.color(SkRole.SHELF_SEAM)
@@ -254,17 +373,38 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             val shadow = SkUi.color(SkRole.SHELF_SHADOW)
             val bracket = SkUi.color(SkRole.SHELF_BRACKET)
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).drawBehind {
+                Modifier.fillMaxSize().verticalScroll(scroll).drawBehind {
                     drawWall(seam)
                     for (shelf in 0 until shelves) drawShelf(shelf, (shelfHeight * shelf + top + coverHeight).toPx(), plank.toPx(), shelfHeight.toPx(), wood, edge, shadow, bracket)
                 },
             ) {
                 for (shelf in 0 until shelves) {
-                    Box(Modifier.fillMaxWidth().height((if (shelf == 0) top else above) + coverHeight)) {
+                    val held = holding != null && books.indexOfFirst { it.key == holding }.let { it >= 0 && it / perShelf == shelf }
+                    Box(Modifier.fillMaxWidth().height((if (shelf == 0) top else above) + coverHeight).zIndex(if (held) 1f else 0f)) {
                         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
-                            books.drop(shelf * perShelf).take(perShelf).forEach { book -> Box(Modifier.width(place), contentAlignment = Alignment.BottomCenter) { book() } }
+                            books.drop(shelf * perShelf).take(perShelf).forEachIndexed { column, book ->
+                                androidx.compose.runtime.key(book.key) {
+                                    val index = shelf * perShelf + column
+                                    // The held book stands out a little; carried, it is drawn where the finger has it, not where it would stand.
+                                    val mine = book.key == holding
+                                    Box(
+                                        Modifier.width(place).then(
+                                            if (!mine) Modifier else Modifier.zIndex(1f).graphicsLayer {
+                                                scaleX = 1.06f; scaleY = 1.06f
+                                                if (from >= 0) {
+                                                    translationX = (from % perShelf - index % perShelf) * placePx + carried.x
+                                                    translationY = (from / perShelf - index / perShelf) * shelfPx + carried.y + (scroll.value - takenAt)
+                                                }
+                                            },
+                                        ),
+                                        contentAlignment = Alignment.BottomCenter,
+                                    ) { book.cover() }
+                                }
+                            }
                         }
                         if (shelf == 1 && Library.loaded && photos.isEmpty()) EmptyShelf(actions)
+                        if (shelf == 0 && found.isEmpty() && words.isNotEmpty()) Text(stringResource(R.string.sk_ui_search_none), color = SkUi.color(SkRole.PAGE_DATE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 24.dp))
                     }
                     Spacer(Modifier.height(plank))
                 }
@@ -273,6 +413,15 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
         if (adding) NewBookDialog { adding = false }
         renaming?.let { RenameBookDialog(it) { renaming = null } }
         naming?.let { NameJourneyDialog(it) { naming = null } }
+        undoing?.let { n ->
+            shiroikuma.hyakuman.sk.SkDialog(
+                onDismiss = { undoing = null }, title = stringResource(R.string.book_delete), icon = Icons.Rounded.DeleteForever, iconTint = SkUi.color(SkRole.PILL_DESTRUCTIVE), warns = true,
+                buttons = {
+                    SkPill(stringResource(R.string.sk_cancel)) { undoing = null }
+                    SkPill(stringResource(R.string.book_delete), main = true, destructive = true) { Trips.delete(n); undoing = null }
+                },
+            ) { Text(stringResource(R.string.book_delete_ask, Trips.title(n, appLocale())), color = SkUi.color(SkRole.DIALOG_TEXT), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp) }
+        }
         deleting?.let { DeleteBookDialog(it) { deleting = null } }
         val exif = Indexer.exifProgress
         val focus = shiroikuma.hyakuman.index.Focus.progress
@@ -340,6 +489,19 @@ private fun DrawScope.drawShelf(index: Int, top: Float, thickness: Float, pitch:
     drawRect(shadow.copy(alpha = 0.3f), Offset(0f, bottom - lit), Size(size.width, lit))
 }
 
+/** A book on the shelf: the key it is known by in the order of the shelf, the words it is found by, and its cover. */
+private class Stood(val key: String, val words: String,
+    /** A journey's first day, counted from 1970-01-01; -1 for another book. */
+    val first: Long = -1L, val cover: @Composable () -> Unit)
+
+/** What letting go of a carried book does; set anew whenever the shelf is drawn, called from the gesture. */
+private class Drop {
+    var at: (String) -> Unit = {}
+
+    /** The place on the shelves under a point of the screen. */
+    var slot: (Offset) -> Int = { 0 }
+}
+
 /** Width to height of a book's cover. */
 private const val COVER_SHAPE = 0.74f
 
@@ -357,22 +519,22 @@ internal fun shelfBooks(width: Float, cover: Float): Int = (width / (cover * 1.2
 private val COVER_TITLE_STEPS = listOf(0.12f to 1, 0.1f to 1, 0.085f to 1, 0.07f to 2, 0.058f to 2)
 
 @Composable
-private fun Cover(title: String, count: String, cover: shiroikuma.hyakuman.data.Photo?, width: Dp, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, onOff: (() -> Unit)? = null, onClick: () -> Unit) {
-    var held by remember { mutableStateOf(false) }
+private fun Cover(title: String, count: String, cover: shiroikuma.hyakuman.data.Photo?, width: Dp, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, onOff: (() -> Unit)?, menu: Boolean, onMenu: () -> Unit, onHold: () -> Unit, onClick: () -> Unit) {
     val shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
     val frame = SkUi.dp(SkSize.COVER_FRAME)
     val px = with(LocalDensity.current) { width.roundToPx() }
     val shadow = SkUi.color(SkRole.SHELF_SHADOW)
     Column(
         Modifier.width(width).aspectRatio(COVER_SHAPE).shadow(14.dp, shape, ambientColor = shadow, spotColor = shadow).clip(shape).background(SkUi.color(SkRole.COVER_GROUND))
-            .then(if (frame.value > 0f) Modifier.border(frame, SkUi.color(SkRole.COVER_FRAME), shape) else Modifier).combinedClickable(onLongClick = { if (onRename != null || onOff != null) held = true }, onClick = onClick),
+            .then(if (frame.value > 0f) Modifier.border(frame, SkUi.color(SkRole.COVER_FRAME), shape) else Modifier).combinedClickable(onLongClick = onHold, onClick = onClick),
     ) {
-        // Holding a book that was made by hand: its name, and its end. One the diary made can only be taken off the shelf.
-        SkMenu(expanded = held, onDismiss = { held = false }) {
+        // A book held and let go where it stands: its name and its end, where it was made by hand; one the diary made can only be taken off the shelf.
+        // Held and carried, it is put somewhere else on the shelves.
+        SkMenu(expanded = menu && (onRename != null || onDelete != null || onOff != null), onDismiss = onMenu) {
             if (onRename != null)
-                SkMenuItem(stringResource(R.string.book_rename), { held = false; onRename.invoke() }, icon = Icons.Rounded.Edit, tint = SkRole.ICON_CONTACT, opens = true)
-            if (onDelete != null) SkMenuItem(stringResource(R.string.book_delete), { held = false; onDelete.invoke() }, icon = Icons.Rounded.DeleteForever, tint = SkRole.ICON_DELETE, opens = true, destructive = true)
-            if (onOff != null) SkMenuItem(stringResource(R.string.book_off), { held = false; onOff.invoke() }, icon = Icons.Rounded.VisibilityOff, tint = SkRole.ICON_BLOCK)
+                SkMenuItem(stringResource(R.string.book_rename), { onMenu(); onRename.invoke() }, icon = Icons.Rounded.Edit, tint = SkRole.ICON_CONTACT, opens = true)
+            if (onDelete != null) SkMenuItem(stringResource(R.string.book_delete), { onMenu(); onDelete.invoke() }, icon = Icons.Rounded.DeleteForever, tint = SkRole.ICON_DELETE, opens = true, destructive = true)
+            if (onOff != null) SkMenuItem(stringResource(R.string.book_off), { onMenu(); onOff.invoke() }, icon = Icons.Rounded.VisibilityOff, tint = SkRole.ICON_BLOCK)
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = width * 0.08f, vertical = width * 0.07f)) {
             // The title in the room of one large line: smaller letters where it is long, and two lines of small ones where it is longer still.

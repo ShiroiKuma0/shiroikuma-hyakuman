@@ -37,6 +37,8 @@ import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -355,21 +357,32 @@ fun ActionDialogs() {
 
     if (Actions.reading) {
         val book = Library.book(Nav.bookId)
-        if (book.id <= 0) Actions.reading = false
+        if (!Reading.offered(book)) Actions.reading = false
         else SkDialog(
-            onDismiss = { Actions.reading = false }, title = stringResource(R.string.menu_reading), icon = Icons.Rounded.Tune, iconTint = SkUi.color(SkRole.ICON_CONTACT),
+            onDismiss = { Actions.reading = false }, title = stringResource(R.string.menu_reading), icon = Icons.Rounded.Tune, iconTint = SkUi.color(SkRole.ICON_CONTACT), wide = true,
             buttons = { SkPill(stringResource(R.string.sk_ok), main = true) { Actions.reading = false } },
         ) {
-            fun set(period: Int, newest: Int) { Work.scope.launch { Library.setBookReading(context.applicationContext, book.id, period, newest) } }
-            androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            val own = Reading.of(book)
+            fun set(period: Int = own.period, newest: Int = own.newest, most: Int = own.most) = Reading.set(context, book, period, newest, most)
+            androidx.compose.foundation.layout.Column(
+                Modifier.heightIn(max = 460.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+            ) {
                 Text(stringResource(R.string.set_period), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
                 listOf(-1 to R.string.reading_follow, 0 to R.string.set_period_day, 1 to R.string.set_period_week, 2 to R.string.set_period_none).forEach { (value, label) ->
-                    SkPill(stringResource(label), main = book.period == value, fillWidth = true, icon = Icons.Rounded.CalendarViewDay, iconTint = SkUi.color(SkRole.ICON_VIEW)) { set(value, book.newest) }
+                    SkPill(stringResource(label), main = own.period == value, fillWidth = true, icon = Icons.Rounded.CalendarViewDay, iconTint = SkUi.color(SkRole.ICON_VIEW)) { set(period = value) }
                 }
+                Text(stringResource(if (Reading.oneDay(book)) R.string.reading_one_day_note else R.string.reading_period_note), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
                 Text(stringResource(R.string.set_order), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp(), modifier = Modifier.padding(top = 8.dp))
                 listOf(-1 to R.string.reading_follow, 1 to R.string.set_order_newest, 0 to R.string.set_order_oldest).forEach { (value, label) ->
-                    SkPill(stringResource(label), main = book.newest == value, fillWidth = true, icon = Icons.Rounded.SwapVert, iconTint = SkUi.color(SkRole.ICON_VIEW)) { set(book.period, value) }
+                    SkPill(stringResource(label), main = own.newest == value, fillWidth = true, icon = Icons.Rounded.SwapVert, iconTint = SkUi.color(SkRole.ICON_VIEW)) { set(newest = value) }
                 }
+                Text(stringResource(R.string.set_max_photos), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp(), modifier = Modifier.padding(top = 8.dp))
+                SkPill(stringResource(R.string.reading_follow), main = own.most !in 1..9, fillWidth = true, icon = Icons.Rounded.GridView, iconTint = SkUi.color(SkRole.ICON_VIEW)) { set(most = -1) }
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                ) { (1..9).forEach { count -> SkPill(count.toString(), main = own.most == count) { set(most = count) } } }
             }
         }
     }

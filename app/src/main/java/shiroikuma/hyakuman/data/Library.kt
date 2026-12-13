@@ -50,8 +50,8 @@ class Photo(
  */
 class Book(
     val id: Long, val name: String, val kind: Int, val arg: String, val cover: Long,
-    /** How this book is read where it differs from the diary's setting: the period's number, and 1 for newest first or 0 for oldest first; -1 follows the diary. */
-    val period: Int = -1, val newest: Int = -1,
+    /** How this book is read where it differs from the diary's setting: the period's number, 1 for newest first or 0 for oldest first, and the most photos on a page; -1 follows the diary. */
+    val period: Int = -1, val newest: Int = -1, val most: Int = -1,
 ) {
     companion object {
         const val ALL = 0
@@ -65,7 +65,13 @@ class Book(
 
         /** Everything, its pages in an order drawn by chance. */
         const val COASTER = 6
+
+        /** A journey made by hand: the photos that were put into it, and nothing else. [arg] is its number. */
+        const val HAND = 7
         val All = Book(0, "", ALL, "", -1)
+
+        /** The book of the journey made by hand with the number [n]: -1001 and below. */
+        fun ofHand(n: Int) = Book(-1000L - n, "", HAND, n.toString(), -1)
 
         // The books the diary puts on the shelf by itself. They are kept nowhere; their ids are below zero.
         val Coaster = Book(-4, "", COASTER, "", -1)
@@ -84,6 +90,7 @@ class Book(
             id == Coaster.id -> Coaster
             id == KeptPages.id -> KeptPages
             id in -199L..-100L -> ofNote((-100L - id).toInt())
+            id in -999_999L..-1001L -> ofHand((-1000L - id).toInt())
             id <= -JOURNEY -> (-id - JOURNEY).let { ofJourney(it / 100_000L, it / 100_000L + it % 100_000L) }
             else -> null
         }
@@ -123,7 +130,7 @@ object Library {
     private const val NOTES = "CREATE TABLE notes (photo INTEGER NOT NULL, note INTEGER NOT NULL, PRIMARY KEY (photo, note)) WITHOUT ROWID"
 
     private const val BOOKS = "CREATE TABLE books (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind INTEGER NOT NULL, arg TEXT NOT NULL, cover INTEGER NOT NULL DEFAULT -1, " +
-        "period INTEGER NOT NULL DEFAULT -1, newest INTEGER NOT NULL DEFAULT -1)"
+        "period INTEGER NOT NULL DEFAULT -1, newest INTEGER NOT NULL DEFAULT -1, most INTEGER NOT NULL DEFAULT -1)"
     private const val DAY_NOTES = "CREATE TABLE daynotes (period INTEGER NOT NULL, page INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY (period, page)) WITHOUT ROWID"
     private const val KEPT = "CREATE TABLE kept (id INTEGER PRIMARY KEY AUTOINCREMENT, book INTEGER NOT NULL, period INTEGER NOT NULL, page INTEGER NOT NULL, " +
         "seed INTEGER NOT NULL, photos TEXT NOT NULL, heading INTEGER NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, aspects TEXT NOT NULL DEFAULT '', style INTEGER NOT NULL DEFAULT 0)"
@@ -134,7 +141,7 @@ object Library {
     private val PLACE = listOf("lat REAL", "lon REAL", "zone INTEGER", "placed INTEGER NOT NULL DEFAULT 0")
     private const val ZONES = "CREATE TABLE zones (hour INTEGER PRIMARY KEY, shift INTEGER NOT NULL) WITHOUT ROWID"
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, DB, null, 10) {
+    private class Helper(context: Context) : SQLiteOpenHelper(context, DB, null, 11) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE photos (id INTEGER PRIMARY KEY AUTOINCREMENT, uri TEXT NOT NULL UNIQUE, dir TEXT NOT NULL, name TEXT NOT NULL, " +
@@ -167,6 +174,8 @@ object Library {
                 db.execSQL("ALTER TABLE books ADD COLUMN period INTEGER NOT NULL DEFAULT -1")
                 db.execSQL("ALTER TABLE books ADD COLUMN newest INTEGER NOT NULL DEFAULT -1")
             }
+            // How many photos a page of this book shows at most; -1 follows the diary.
+            if (oldVersion in 4..10) db.execSQL("ALTER TABLE books ADD COLUMN most INTEGER NOT NULL DEFAULT -1")
             if (oldVersion < 3) db.execSQL(NOTES)
             if (oldVersion < 4) { db.execSQL(BOOKS); db.execSQL(KEPT) }
             if (oldVersion in 4..6) db.execSQL("ALTER TABLE kept ADD COLUMN aspects TEXT NOT NULL DEFAULT ''")
@@ -228,8 +237,8 @@ object Library {
 
     private fun loadBooks(context: Context) {
         val list = ArrayList<Book>()
-        db(context).rawQuery("SELECT id, name, kind, arg, cover, period, newest FROM books ORDER BY id", null).use { c ->
-            while (c.moveToNext()) list += Book(c.getLong(0), c.getString(1), c.getInt(2), c.getString(3), c.getLong(4), c.getInt(5), c.getInt(6))
+        db(context).rawQuery("SELECT id, name, kind, arg, cover, period, newest, most FROM books ORDER BY id", null).use { c ->
+            while (c.moveToNext()) list += Book(c.getLong(0), c.getString(1), c.getInt(2), c.getString(3), c.getLong(4), c.getInt(5), c.getInt(6), c.getInt(7))
         }
         books = list
     }
@@ -247,8 +256,8 @@ object Library {
     fun book(id: Long): Book = Book.made(id) ?: books.firstOrNull { it.id == id } ?: Book.All
 
     /** Sets how a book is read; -1 lets it follow the diary. */
-    fun setBookReading(context: Context, id: Long, period: Int, newest: Int) {
-        db(context).update("books", ContentValues().apply { put("period", period); put("newest", newest) }, "id = ?", arrayOf(id.toString()))
+    fun setBookReading(context: Context, id: Long, period: Int, newest: Int, most: Int) {
+        db(context).update("books", ContentValues().apply { put("period", period); put("newest", newest); put("most", most) }, "id = ?", arrayOf(id.toString()))
         loadBooks(context)
     }
 
@@ -423,9 +432,30 @@ object Library {
         return changed
     }
 
+    /**
+     * The photos that were put into a journey by hand, by the id of the journey's book. Set by
+     * the screens, which know the journeys; such a photo is in the book beside what the book
+     * holds by itself.
+     */
+    @Volatile var byHand: Map<Long, Set<Long>> = emptyMap()
+
+    /** The photos that were taken out of a journey by hand, by the id of the journey's book. */
+    @Volatile var outOf: Map<Long, Set<Long>> = emptyMap()
+
+    /**
+     * From when to when a journey the diary found lasted, by the id of its book: from its first
+     * photo away from home to its last. Until the screens have set it, such a book holds its days.
+     */
+    @Volatile var journeyTimes: Map<Long, LongRange> = emptyMap()
+
     /** The photos of [book], oldest first. */
     fun photosOf(book: Book): List<Photo> {
         if (book.kind == Book.ALL) return photos
+        val put = byHand[book.id].orEmpty()
+        val out = outOf[book.id].orEmpty()
+        if (book.kind == Book.HAND) return photos.filter { it.id in put && it.id !in out }
+        val times = journeyTimes[book.id]
+        if (times != null) return photos.filter { (it.taken in times || it.id in put) && it.id !in out }
         if (book.kind == Book.ON_THIS_DAY) {
             // Today's date in every year, and in a year without photos on it the last day before it that has some.
             val list = photos
@@ -435,7 +465,7 @@ object Library {
         }
         val today = java.time.LocalDate.now()
         val marked = notes
-        return photos.filter { shiroikuma.hyakuman.diary.BookRule.holds(book.kind, book.arg, it.dir, it.taken, marked[it.id].orEmpty(), today.monthValue, today.dayOfMonth) }
+        return photos.filter { it.id !in out && (it.id in put || shiroikuma.hyakuman.diary.BookRule.holds(book.kind, book.arg, it.dir, it.taken, marked[it.id].orEmpty(), today.monthValue, today.dayOfMonth)) }
     }
 
     fun addBook(context: Context, name: String, kind: Int, arg: String) {

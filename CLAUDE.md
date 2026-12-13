@@ -47,12 +47,12 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
 | package | holds |
 | --- | --- |
 | `layout` | the page generator: a seeded random tree of splits; pure Kotlin, unit-tested |
-| `diary` | days, weeks, the random pick, the order of a book; the day a book opens at when the diary chooses, and the journeys (`Wander`, `Journeys`); the table of towns and what a journey is called by its places (`Towns`, `JourneyTitle`); which photos a book holds, how a remembered page finds its photos, how a restored index is matched (`BookRule`, `IndexMerge`); pure Kotlin, unit-tested |
+| `diary` | days, weeks, the random pick, the order of a book; the day a book opens at when the diary chooses, and the journeys (`Wander`, `Journeys`); the table of towns and what a journey is called by its places (`Towns`, `JourneyTitle`); which photos a book holds, how a remembered page finds its photos, how a restored index is matched (`BookRule`, `IndexMerge`); the order of the books on the shelf (`ShelfOrder`); pure Kotlin, unit-tested |
 | `data` | `Library`: the diary's index (SQLite, `diary.db`) mirrored in memory. Photos are never copied |
 | `index` | `Indexer`: finding photos and videos in the system's index and in a picked directory; the EXIF pass. `Focus`: the pass that finds faces and what stands out. `Places`: the pass that reads where a photo was taken and its clock's zone |
 | `crop` | `Saliency`: where the eye goes in a picture; pure Kotlin, unit-tested |
 | `widget` | the home-screen widget |
-| `ui` | bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the books the diary puts on the shelf by itself (`Wander`), the timeline, calendar, years side by side and search of the notes (`Views`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
+| `ui` | bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the books the diary puts on the shelf by itself (`Wander`), the timeline, calendar, years side by side and search of the notes (`Views`), the stream of every photo, from which runs of photos are put into journeys, and the journeys made by hand (`Stream`: `ByHand`, `Trips`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
 | `sk` | the theme: colour roles, sizes, fonts, pills, switches, dialogs, menus, rows, the UI page, Export / Import, app language (from 白い熊 時間) |
 | `diag` | diagnostics: the index trace and the work trace (faces, widget, PDF, page pictures, backup), each behind a switch that is off by default |
 
@@ -77,6 +77,12 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
   about the size they are shown at.
 - State other than the index lives in the preferences file `shiroikuma_hyakuman`; the theme's in
   `shiroikuma_ui`. Both travel in Export / Import. The index itself travels there too and is merged in, photos matched by their file.
+- **A journey is a run of photos, not of days**: from its first photo away from home to its
+  last (`Journeys.Journey.from`/`to`), plus what was put into it by hand and minus what was
+  taken out (`Library.journeyTimes`, `byHand`, `outOf`, all set by `Trips.reckon`). What is
+  done by hand is kept in the preferences as runs of time, never as photo ids.
+- **How one book is read** (`Reading`): a book made by hand keeps it in the index, one the
+  diary made in the preferences; a journey of one day shows every photo unless set otherwise.
 - **The app has no permission to use the network.** A journey's name comes from the table of
   towns packed into the app, never from a geocoder.
 - No file written on the phone ends in `.log`.

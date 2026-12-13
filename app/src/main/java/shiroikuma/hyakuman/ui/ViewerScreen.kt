@@ -62,7 +62,7 @@ fun ViewerScreen(startId: Long, onOpenUi: () -> Unit, onBack: () -> Unit) {
     val locale = appLocale()
     val newestFirst = BookSettings.current().newestFirst
     val revision = Library.revision
-    val photos = remember(revision, newestFirst) {
+    val photos = remember(revision, newestFirst, Trips.revision) {
         // Hidden photos are on no page, but here they are, so that they can be brought back.
         val all = if (Nav.book) Library.photosOf(Library.book(Nav.bookId)) else Library.photos
         if (newestFirst) all.asReversed() else all

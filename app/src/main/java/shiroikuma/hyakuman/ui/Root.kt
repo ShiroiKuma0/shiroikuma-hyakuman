@@ -41,8 +41,14 @@ object Nav {
     /** The day the open book is to go to, counted from 1970-01-01; the book takes it and sets it back to null. */
     var bookDay by mutableStateOf<Long?>(null)
 
-    /** A view over the shelf or the book: 0 none, 1 the timeline, 2 the calendar, 3 the years side by side, 4 the search of the notes. */
+    /** A view over the shelf or the book: 0 none, 1 the timeline, 2 the calendar, 3 the years side by side, 4 the search of the notes, 5 the stream of every photo. */
     var view by mutableStateOf(0)
+
+    /** The photo a book was opened by — the one on its cover on the shelf: the page of its day shows it, whatever else is drawn. Null where a book was opened otherwise. */
+    var wanted by mutableStateOf<Long?>(null)
+
+    /** What is looked for among the books on the shelf. */
+    var shelfQuery by mutableStateOf("")
 
     /** The page the book was left at, by its key, so that it opens there again. */
     var bookPage: Long? = null
@@ -160,7 +166,7 @@ fun Root(onOpenUi: () -> Unit) {
             // A book of its own for every id: going from the rollercoaster to the whole diary begins anew.
             androidx.compose.runtime.key(Nav.bookId) { BookScreen(onOpenPhoto = { Nav.viewer = it }, onOpenUi = onOpenUi, onClose = { Nav.book = false }) }
         }
-        else -> ShelfScreen(onOpenBook = { Nav.renew(); Nav.bookPage = null; Nav.bookId = it; Nav.book = true }, onOpenUi = onOpenUi)
+        else -> ShelfScreen(onOpenBook = { Nav.renew(); Nav.wanted = null; Nav.bookPage = null; Nav.bookId = it; Nav.book = true }, onOpenUi = onOpenUi)
     }
     ActionDialogs()
 }

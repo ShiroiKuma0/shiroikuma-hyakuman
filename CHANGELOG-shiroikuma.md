@@ -1,5 +1,93 @@
 # Changelog
 
+## Unreleased
+
+### 白い熊 百万瞬間
+
+The bookshelf (`0.1.1+007`):
+
+- A search field at the head of the shelf: while something is written in it, only the books
+  called so stand there. A journey is found by the name it was given, by its places — also as
+  the world writes them — and by its dates. What was written stays while a book is open.
+- A book held and carried is put somewhere else on the shelves: the others make room where it
+  would stand, and at the head and the foot of the screen the shelves move on under it. Every
+  book can be moved, the diary's own and the journeys too; a book that comes later stands
+  behind the one it follows by itself. Held and let go where it stands, a book shows its menu
+  as before. The order travels in Export / Import.
+- "Put the books back in their own order", on the UI page's "Bookshelf" (`0.1.1+008`): the
+  books moved by hand stand again where they stand by themselves.
+
+The cover and the page (`0.1.1+009`, right since `0.1.1+010`):
+
+- The rollercoaster sets out from the photo on its cover: it opens at the page of that
+  photo's day, which is the first of its ride. It opened at its title page, and the ride
+  began somewhere else.
+- The photo on the cover of "Rollercoaster", "On this day" and "Surprise" is on the page the
+  book opens at, as if it were pinned there. It was one of the day's photos, which the page
+  might not have drawn.
+
+How a book is read (`0.1.1+007`):
+
+- "How this book is read", in the strip at the foot of a book, is there for every book but
+  "All" and the remembered pages — the diary's own books and the journeys too, not only the
+  books made by hand.
+- It sets "Photos on a page" for the one book as well, beside what a page holds and the order.
+- A journey of one day shows every photo of the day, page after page from morning to night
+  ("No period", oldest first), until it is set otherwise there.
+- Read otherwise, an open book stays at the photos it lay open at.
+
+Journeys (`0.1.1+007`):
+
+- Two days away, one after the other, are two journeys where home was come back to between
+  them: where the first day ended with a photo taken at home or the second began with one,
+  and where home lies on the way from the one place to the other, both within 350 km of it —
+  a visit to the east on one day and one to the west on the next.
+- In the home country another place is another journey (`0.1.1+008`): two days are parted
+  where the second begins more than 30 km from where the first ended. Abroad, a journey still
+  goes from town to town.
+- What is parted so is a journey however few its photos (`0.1.1+008`); a lone day away still
+  needs eight.
+- "Journeys abroad only", a switch of the UI page's "Bookshelf" (`0.1.1+008`): journeys within
+  the home country get no book.
+
+Photos and journeys (`0.1.1+011`):
+
+- "Photos and journeys", among the views of the shelf: every photo of the diary as small
+  squares, newest first, under its year — shut until it is tapped — and its month. A tap shows
+  the photo.
+- "Select start" and "Select end" mark two photos, in either order; while one of them is
+  chosen, every tap marks that end anew. The photos between the two are marked, and "Add to
+  journey" puts exactly those into a journey (photos, not whole days, since `0.1.1+012`): one
+  of the diary's or one made by hand — the nearest are offered first, with their dates — or
+  a new one, with a name where one is written.
+- A journey made by hand holds the photos that were put into it and nothing else; it stands
+  among the journeys on the shelf, is always a journey of its own, and is renamed, taken off
+  the shelf or deleted from its menu there. A journey of the diary's keeps its days and gains
+  the photos.
+- "Unmark selection" forgets both ends (`0.1.1+014`).
+- The headings of years and months are written in the colour of the app's lists
+  (`0.1.1+014`): in a page's colour they were black on black wherever the pages are white.
+- "Only photos in no journey", on at first, leaves out what is in a journey already; photos
+  that are left out are not added.
+- "Undo what was added to journeys by hand", on the UI page's "Bookshelf".
+- What was added travels in Export / Import.
+
+Journeys go from photo to photo (`0.1.1+013`):
+
+- A journey the diary found lasts from its first photo taken away from home to its last, and
+  holds the photos between them — no longer the whole of its first and last day. The morning
+  at home before setting out and the evening after coming back are not part of it.
+- "Take out of this journey", among what is done with a photo in a journey's book: the photo
+  leaves the journey and stays in the diary. It is among the photos in no journey again, and
+  can be put into a journey as before.
+
+"On this day" (`0.1.1+007`):
+
+- The day it opens at and its cover are told by the date alone: they stay as they are until
+  midnight, however often a book is opened or the app is come back to. They were drawn anew
+  with every book that was opened.
+- A year that has photos on the very date comes before a year that only has an earlier day.
+
 ## 0.1.1+006 — 2026-12-13
 
 ### 白い熊 百万瞬間

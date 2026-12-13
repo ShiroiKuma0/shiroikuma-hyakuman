@@ -101,7 +101,7 @@ private fun goTo(day: Long) {
 /** A view with its title bar. */
 @Composable
 fun ViewScreen(view: Int, onBack: () -> Unit) {
-    val title = stringResource(when (view) { 1 -> R.string.view_timeline; 2 -> R.string.view_calendar; 3 -> R.string.view_years; else -> R.string.view_search })
+    val title = stringResource(when (view) { 1 -> R.string.view_timeline; 2 -> R.string.view_calendar; 3 -> R.string.view_years; 5 -> R.string.view_stream; else -> R.string.view_search })
     Column(Modifier.fillMaxSize().background(SkUi.color(SkRole.GROUND))) {
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.sk_back), tint = SkUi.color(SkRole.ICON_BUTTON),
@@ -110,6 +110,7 @@ fun ViewScreen(view: Int, onBack: () -> Unit) {
             Text(title, color = SkUi.color(SkRole.BAR_TOP_TITLE), fontSize = (SkUi.size(SkSize.HEADING_SIZE) + 2).sp, fontWeight = FontWeight(SkUi.size(SkSize.HEADING_WEIGHT)))
         }
         if (view == 4) { NoteSearch(); return@Column }
+        if (view == 5) { PhotoStream(); return@Column }
         val days = rememberDays() ?: return@Column
         if (days.count.isEmpty()) { Note(stringResource(R.string.book_empty)); return@Column }
         when (view) {

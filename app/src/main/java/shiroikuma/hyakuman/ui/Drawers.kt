@@ -1,6 +1,8 @@
 package shiroikuma.hyakuman.ui
 
 import androidx.compose.material.icons.rounded.Anchor
+import androidx.compose.material.icons.rounded.FlightLand
+import shiroikuma.hyakuman.data.Library
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ViewWeek
@@ -287,6 +289,11 @@ fun PhotoPills(photo: Photo, close: () -> Unit, onView: (() -> Unit)? = null) {
         SkPill(stringResource(if (photo.hidden) R.string.menu_unhide else R.string.menu_hide), icon = if (photo.hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, iconTint = SkUi.color(SkRole.ICON_BLOCK)) { Actions.setHidden(context, photo.id, !photo.hidden) }
         SkPill(stringResource(if (photo.pinned) R.string.menu_unpin else R.string.menu_pin), icon = Icons.Rounded.PushPin, iconTint = SkUi.color(SkRole.ICON_CALL)) { Actions.setPinned(context, photo.id, !photo.pinned) }
         SkPill(stringResource(R.string.menu_share_photo), opens = true, icon = Icons.Rounded.Share, iconTint = SkUi.color(SkRole.ICON_SHARE)) { close(); Actions.sharePhoto(context, photo) }
+        // In a journey's book: the photo leaves the journey, and stays in the diary.
+        val journey = if (Nav.book) Trips.key(Library.book(Nav.bookId)) else null
+        if (journey != null) SkPill(stringResource(R.string.menu_out_of_journey), icon = Icons.Rounded.FlightLand, iconTint = SkUi.color(SkRole.ICON_BLOCK)) {
+            close(); ByHand.add(photo.taken, photo.taken, journey, free = false, out = true)
+        }
         SkPill(stringResource(R.string.menu_remove), opens = true, destructive = true, icon = Icons.Rounded.RemoveCircleOutline, iconTint = red) { close(); Actions.remove = photo.id }
         SkPill(stringResource(R.string.menu_delete), opens = true, destructive = true, icon = Icons.Rounded.DeleteForever, iconTint = red) { close(); Actions.delete = photo.id }
     }

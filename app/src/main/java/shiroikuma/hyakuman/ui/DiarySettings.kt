@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SocialDistance
 import shiroikuma.hyakuman.R
 import shiroikuma.hyakuman.sk.SkToast
@@ -137,7 +138,7 @@ internal fun PageShown() {
 internal val shelfRows = listOf(
     skRow(R.string.book_on_this_day, R.string.set_shelf_today_note), skRow(R.string.book_years, R.string.set_shelf_years_note), skRow(R.string.book_any_day, R.string.set_shelf_any_note),
     skRow(R.string.book_coaster, R.string.set_shelf_coaster_note), skRow(R.string.book_kept, R.string.set_shelf_kept_note), skRow(R.string.set_shelf_notes, R.string.set_shelf_notes_note),
-    skRow(R.string.set_shelf_journeys, R.string.set_shelf_journeys_note), skRow(R.string.set_shelf_back, R.string.set_shelf_back_note),
+    skRow(R.string.set_shelf_journeys, R.string.set_shelf_journeys_note), skRow(R.string.set_shelf_abroad, R.string.set_shelf_abroad_note), skRow(R.string.set_shelf_order, R.string.set_shelf_order_note), skRow(R.string.set_shelf_by_hand, R.string.set_shelf_by_hand_note), skRow(R.string.set_shelf_back, R.string.set_shelf_back_note),
     skRow(R.string.set_home, R.string.set_home_note, R.string.set_home_zone, R.string.set_home_lat, R.string.set_home_lon), skRow(R.string.set_home_radius), skRow(R.string.set_places, R.string.set_places_note),
 )
 
@@ -160,6 +161,9 @@ internal fun ShelfBooks() {
     row(ShelfOff.KEPT, R.string.book_kept, R.string.set_shelf_kept_note, Icons.Rounded.Bookmarks)
     row(ShelfOff.NOTES, R.string.set_shelf_notes, R.string.set_shelf_notes_note, Icons.AutoMirrored.Rounded.Notes)
     row(ShelfOff.JOURNEYS, R.string.set_shelf_journeys, R.string.set_shelf_journeys_note, Icons.Rounded.Flight)
+    ToggleRow(stringResource(R.string.set_shelf_abroad), AppState.bool(ShelfOff.ABROAD, false), description = stringResource(R.string.set_shelf_abroad_note), level = 2, icon = Icons.Rounded.Public) { AppState.set(ShelfOff.ABROAD, it) }
+    ActionRow(stringResource(R.string.set_shelf_order), Icons.Rounded.SwapVert, SkRole.ICON_CALL, description = stringResource(R.string.set_shelf_order_note), level = 2) { AppState.remove(ShelfOff.ORDER) }
+    ActionRow(stringResource(R.string.set_shelf_by_hand), Icons.Rounded.Flight, SkRole.ICON_BLOCK, description = stringResource(R.string.set_shelf_by_hand_note), level = 2) { ByHand.forget() }
     ActionRow(stringResource(R.string.set_shelf_back), Icons.Rounded.RestartAlt, SkRole.ICON_CALL, description = stringResource(R.string.set_shelf_back_note), level = 2) { ShelfOff.putBack() }
 
     shiroikuma.hyakuman.sk.SubHeader(stringResource(R.string.sk_ui_sub_home))

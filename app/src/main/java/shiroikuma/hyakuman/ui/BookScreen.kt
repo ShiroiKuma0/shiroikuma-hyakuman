@@ -77,12 +77,50 @@ class BookSettings(val period: Period, val newestFirst: Boolean, val maxPhotos: 
             return current(book)
         }
 
-        fun current(book: shiroikuma.hyakuman.data.Book) = BookSettings(
-            Period.entries[(if (book.period in Period.entries.indices) book.period else AppState.int(AppState.PERIOD, 0)).coerceIn(0, Period.entries.lastIndex)],
-            when (book.newest) { 1 -> true; 0 -> false; else -> AppState.int(AppState.ORDER, 0) == 0 },
-            AppState.int(AppState.MAX_PHOTOS, 5),
-            AppState.int(AppState.DAY_START, 0),
-        )
+        fun current(book: shiroikuma.hyakuman.data.Book): BookSettings {
+            val own = Reading.of(book)
+            return BookSettings(
+                Period.entries[(if (own.period in Period.entries.indices) own.period else AppState.int(AppState.PERIOD, 0)).coerceIn(0, Period.entries.lastIndex)],
+                when (own.newest) { 1 -> true; 0 -> false; else -> AppState.int(AppState.ORDER, 0) == 0 },
+                if (own.most in 1..9) own.most else AppState.int(AppState.MAX_PHOTOS, 5),
+                AppState.int(AppState.DAY_START, 0),
+            )
+        }
+    }
+}
+
+/**
+ * How one book is read where it differs from the diary's setting: what a page holds, the order,
+ * and the most photos on a page; -1 follows the diary. A book made by hand keeps it in the index,
+ * one the diary made in the preferences — a journey under its first day, as its name is.
+ */
+object Reading {
+    class Own(val period: Int, val newest: Int, val most: Int)
+
+    /** Every book but the one that holds everything, which is read as the diary is set, and the remembered pages, which are what they were. */
+    fun offered(book: shiroikuma.hyakuman.data.Book): Boolean = book.id != 0L && book.kind != shiroikuma.hyakuman.data.Book.KEPT
+
+    /** Whether [book] is a journey of a single day. */
+    fun oneDay(book: shiroikuma.hyakuman.data.Book): Boolean =
+        if (book.kind == shiroikuma.hyakuman.data.Book.HAND) Trips.hands.firstOrNull { it.n == book.arg.toIntOrNull() }?.let { it.first == it.last } == true
+        else journeyDays(book)?.let { it.first == it.second } == true
+
+    private fun key(book: shiroikuma.hyakuman.data.Book): String = "reading_" + (journeyDays(book)?.let { "j${it.first}" } ?: book.id.toString())
+
+    fun of(book: shiroikuma.hyakuman.data.Book): Own {
+        if (book.id > 0L) return Own(book.period, book.newest, book.most)
+        val set = AppState.string(key(book)).split(',').mapNotNull { it.toIntOrNull() }
+        return when {
+            set.size == 3 -> Own(set[0], set[1], set[2])
+            // A journey of one day shows every photo of the day, page after page from morning to night, until it is set otherwise.
+            oneDay(book) -> Own(Period.NONE.ordinal, 0, -1)
+            else -> Own(-1, -1, -1)
+        }
+    }
+
+    fun set(context: android.content.Context, book: shiroikuma.hyakuman.data.Book, period: Int, newest: Int, most: Int) {
+        if (book.id > 0L) Work.scope.launch { Library.setBookReading(context.applicationContext, book.id, period, newest, most) }
+        else AppState.set(key(book), "$period,$newest,$most")
     }
 }
 
@@ -93,15 +131,21 @@ fun rememberPages(book: shiroikuma.hyakuman.data.Book): List<DiaryPage>? {
     val revision = Library.revision
     val shuffles = Nav.shuffles.toMap()
     val seed = Nav.sessionSeed
+    val wanted = Nav.wanted
     // A book made from a sticky note changes with every note put on or taken off.
     val notes = if (book.kind == shiroikuma.hyakuman.data.Book.NOTE) Library.notes else null
-    val pages by produceState<List<DiaryPage>?>(null, revision, settings.period, settings.newestFirst, settings.maxPhotos, settings.dayStart, shuffles, book.id, book.arg, notes, seed, if (book.kind == shiroikuma.hyakuman.data.Book.KEPT) Library.kept else null) {
+    val pages by produceState<List<DiaryPage>?>(null, revision, settings.period, settings.newestFirst, settings.maxPhotos, settings.dayStart, shuffles, book.id, book.arg, notes, seed, wanted, Trips.revision, if (book.kind == shiroikuma.hyakuman.data.Book.KEPT) Library.kept else null) {
         val photos = offMain { Library.photosOf(book) }
         value = offMain {
             if (book.kind == shiroikuma.hyakuman.data.Book.KEPT) keptPages(settings)
-            else Diary.pages(photos.map { it.shot() }, settings.period, settings.dayStart, settings.newestFirst, settings.maxPhotos, seed, shuffles).let { pages ->
+            // The photo the book was opened by is on its page as if it were pinned there.
+            else Diary.pages(photos.map { photo -> photo.shot().let { if (it.id == wanted) it.copy(pinned = true) else it } }, settings.period, settings.dayStart, settings.newestFirst, settings.maxPhotos, seed, shuffles).let { pages ->
                 // The rollercoaster: the same pages in an order drawn by chance — every swipe forward goes somewhere else, a swipe back to where one came from, and no day comes twice.
-                if (book.kind == shiroikuma.hyakuman.data.Book.COASTER) pages.shuffled(kotlin.random.Random(seed)) else pages
+                // It begins at the page of the photo its cover showed.
+                if (book.kind == shiroikuma.hyakuman.data.Book.COASTER) pages.shuffled(kotlin.random.Random(seed)).let { drawn ->
+                    val at = drawn.indexOfFirst { page -> page.picks.any { it.id == wanted } }
+                    if (at > 0) shiroikuma.hyakuman.diary.ShelfOrder.moved(drawn, at, 0) else drawn
+                } else pages
             }
         }
     }
@@ -121,6 +165,8 @@ private const val TITLE_KEY = Long.MIN_VALUE
 @Composable
 fun BookScreen(onOpenPhoto: (Long) -> Unit, onOpenUi: () -> Unit, onClose: () -> Unit) {
     val book = Library.book(Nav.bookId)
+    // A journey's book knows what was put into it by hand even where the shelf was not seen before it.
+    if (book.id < -199L) rememberShelf()
     val pages = rememberPages(book)
     val period = BookSettings.current().period.ordinal
     var showing by remember { mutableStateOf<shiroikuma.hyakuman.data.Kept?>(null) }
@@ -144,6 +190,16 @@ fun BookScreen(onOpenPhoto: (Long) -> Unit, onOpenUi: () -> Unit, onClose: () ->
     var guide by remember { mutableStateOf(!AppState.bool(AppState.GUIDE_SEEN, false)) }
     var shown by remember { mutableIntStateOf(0) }
     var jump by remember { mutableStateOf<Int?>(null) }
+    // Read otherwise — by the book's own setting or the diary's — the book stays at the photos it lay open at.
+    val reading = BookSettings.current(book).let { Triple(it.period, it.newestFirst, it.maxPhotos) }
+    var readAs by remember { mutableStateOf(reading) }
+    var anchor by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(reading) { if (reading != readAs) { readAs = reading; anchor = pages?.getOrNull(shown - 1)?.picks?.firstOrNull()?.id ?: -1L } }
+    LaunchedEffect(pages) {
+        val id = anchor ?: return@LaunchedEffect
+        anchor = null
+        jump = (pages?.indexOfFirst { page -> page.shots.any { it.id == id } } ?: -1) + 1
+    }
     eu.wewox.pagecurl.page.PageCurlTiming.turnMillis = AppState.int(AppState.CURL_MILLIS, 800)
     androidx.activity.compose.BackHandler(drawer != Drawer.NONE) { drawer = Drawer.NONE }
     val tapPhoto: (Long) -> Unit = { id ->
@@ -166,7 +222,7 @@ fun BookScreen(onOpenPhoto: (Long) -> Unit, onOpenUi: () -> Unit, onClose: () ->
                 onStay = if (book.kind == shiroikuma.hyakuman.data.Book.COASTER) ({ pages?.getOrNull(shown - 1)?.let { openAt(0, Diary.dayOf(it.shots.first().taken, AppState.int(AppState.DAY_START, 0))) } }) else null,
                 onGuide = { guide = true }, onOpenUi = onOpenUi, onClose = onClose,
             onSlideshow = { playing = true; shiroikuma.hyakuman.sk.SkToast.show(startedText) },
-            onPdf = { pages?.let { Actions.pdfAsk = it to it.getOrNull(shown - 1) } }, own = book.id > 0)
+            onPdf = { pages?.let { Actions.pdfAsk = it to it.getOrNull(shown - 1) } }, own = Reading.offered(book))
         },
     ) {
     // While the slideshow runs, the first touch anywhere stops it — and still does what it would do otherwise.
@@ -184,11 +240,14 @@ fun BookScreen(onOpenPhoto: (Long) -> Unit, onOpenUi: () -> Unit, onClose: () ->
         val count = pages.size + 1
         fun keyOf(index: Int): Long = if (index <= 0) TITLE_KEY else pages[(index - 1).coerceAtMost(pages.lastIndex)].key
         val dayStart = AppState.int(AppState.DAY_START, 0)
-        val start = remember(pages.size) { Nav.bookDay?.let { indexOfDay(pages, it, dayStart) }?.takeIf { it >= 0 }?.plus(1) ?: Nav.bookPage?.let { key -> pages.indexOfFirst { it.key == key } + 1 } ?: 0 }
+        // The page of a day; where the book was opened by a photo, the page that shows it.
+        fun pageOf(day: Long): Int = Nav.wanted?.let { id -> pages.indexOfFirst { page -> page.picks.any { it.id == id } } }
+            ?.takeIf { it >= 0 && pages[it].shots.any { shot -> Diary.dayOf(shot.taken, dayStart) == day } } ?: indexOfDay(pages, day, dayStart)
+        val start = remember(pages.size) { Nav.bookDay?.let { pageOf(it) }?.takeIf { it >= 0 }?.plus(1) ?: Nav.bookPage?.let { key -> pages.indexOfFirst { it.key == key } + 1 } ?: 0 }
         // A day asked for from a view while the book is open; one asked for at the opening is where the book began.
         LaunchedEffect(Nav.bookDay, pages) {
             val day = Nav.bookDay ?: return@LaunchedEffect
-            val index = indexOfDay(pages, day, dayStart)
+            val index = pageOf(day)
             if (index >= 0 && shown != index + 1) jump = index + 1
             Nav.bookDay = null
         }

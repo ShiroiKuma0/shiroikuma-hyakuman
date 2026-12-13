@@ -158,14 +158,14 @@ fun DatePickDialog(chosen: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate)
 
 /** A journey's name: empty, and it goes by its dates again. */
 @Composable
-fun NameJourneyDialog(first: Long, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(journeyName(first)) }
+fun NameJourneyDialog(key: String, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(AppState.string(key)) }
     SkDialog(
         onDismiss = onDismiss, title = stringResource(R.string.book_rename), icon = Icons.Rounded.Edit,
         buttons = {
             SkPill(stringResource(R.string.sk_cancel), onClick = onDismiss)
             SkPill(stringResource(R.string.sk_ok), main = true) {
-                if (name.isBlank()) AppState.remove("journey_name_$first") else AppState.set("journey_name_$first", name.trim())
+                if (name.isBlank()) AppState.remove(key) else AppState.set(key, name.trim())
                 onDismiss()
             }
         },
