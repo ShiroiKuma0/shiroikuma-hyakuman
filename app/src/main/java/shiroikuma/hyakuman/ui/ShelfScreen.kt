@@ -191,16 +191,36 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
         }
         // At the very first start the permission is asked for, so that the diary can fill itself.
         val context = LocalContext.current
+        // New pictures are looked for at a start and whenever the app is in front again; where there are some, a line says so and leads to them.
+        val returned = Nav.returned
+        LaunchedEffect(returned) {
+            if (returned > 0 && AppState.bool(AppState.SCAN_ON_START, true)) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Fresh.look(context.applicationContext) }
+        }
+        val news by androidx.compose.runtime.produceState(0, Fresh.revision, Library.revision, Library.loaded) { value = if (Library.loaded) offMain { Fresh.new(context.applicationContext, null).size } else 0 }
+        val reach = androidx.compose.runtime.rememberCoroutineScope()
+        if (news > 0) FreshNote(news) {
+            Gallery.page = 0
+            Gallery.open(null, desk = false)
+            // The new ones stand where the newest photos do.
+            reach.launch { runCatching { Gallery.grid.scrollToItem(0) } }
+        }
         val placePass = shiroikuma.hyakuman.index.Places
         val askPlaces = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) Work.scope.launch { placePass.readAgain(context.applicationContext) }
         }
-        LaunchedEffect(Library.loaded) {
-            if (Library.loaded && !AppState.bool(AppState.PERMISSION_ASKED, false) && AppState.bool(AppState.SCAN_ON_START, true) && !Indexer.allowed(context)) {
+        // Later the permission is asked for whenever it is missing and needed — after a diary was restored into a new installation, or
+        // after it was taken away: once per start, since Android remembers a refusal by itself.
+        val askPhotos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+            if (granted[Indexer.permission] == true) Work.scope.launch { Fresh.look(context.applicationContext); Indexer.exifPass(context.applicationContext) }
+        }
+        LaunchedEffect(Library.loaded, Library.revision) {
+            if (Library.loaded && !Work.permissionAsked && !Indexer.allowed(context) && (AppState.bool(AppState.SCAN_ON_START, true) || Library.photos.isNotEmpty())) {
+                Work.permissionAsked = true
+                val first = !AppState.bool(AppState.PERMISSION_ASKED, false) && Library.photos.isEmpty()
                 AppState.set(AppState.PERMISSION_ASKED, true)
                 // Where the photos were taken is asked for in the same breath.
                 AppState.set(AppState.PLACES_ASKED, true)
-                actions.camera()
+                if (first) actions.camera() else runCatching { askPhotos.launch(Indexer.permissions) }
             } else if (Library.loaded && !AppState.bool(AppState.PLACES_ASKED, false) && Indexer.allowed(context) && !placePass.allowed(context)) {
                 // A diary that was allowed its photos before the journeys came: once, at a start, it asks where they were taken.
                 AppState.set(AppState.PLACES_ASKED, true)

@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
             away = false
             if (!shiroikuma.hyakuman.ui.Nav.keepPages) shiroikuma.hyakuman.ui.Nav.renew()
             shiroikuma.hyakuman.ui.Soji.back(this)
+            shiroikuma.hyakuman.ui.Nav.returned++
         }
         shiroikuma.hyakuman.ui.Nav.keepPages = false
     }

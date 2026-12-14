@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import shiroikuma.hyakuman.R
 import shiroikuma.hyakuman.data.Candidate
@@ -34,6 +35,12 @@ object Nav {
 
     /** What the selection screen offers; null while it is closed. */
     var offered by mutableStateOf<List<Candidate>?>(null)
+
+    /** Counts on whenever the app is in front again after it was away: what shows files looks at them anew. */
+    var returned by mutableStateOf(0)
+
+    /** What the selection screen shows below what it offers; it holds only for the list it was made for. */
+    @Volatile var beside: Beside? = null
 
     /** A search for photos is running. */
     var searching by mutableStateOf(false)
@@ -77,9 +84,15 @@ object Nav {
 /** The work that outlives a screen: finding photos, taking them in, reading their EXIF data. */
 object Work {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The permission to read photos was asked for since the app was started: once is enough, Android remembers a refusal. */
+    @Volatile var permissionAsked = false
+
+    /** One look through the system's index at a time: each sets the diary right by what it found. */
+    val looking = kotlinx.coroutines.sync.Mutex()
     private var started = false
 
-    /** Once per process: reads the index and, where it is wanted and allowed, looks for new camera photos. */
+    /** Once per process: reads the index and, where it is wanted and allowed, looks for new pictures. */
     fun start(context: Context) {
         if (started) return
         started = true
@@ -87,7 +100,9 @@ object Work {
         scope.launch {
             Library.load(app)
             Diag.index(app, "start: ${Library.photos.size} photos in the diary")
-            if (AppState.bool(AppState.SCAN_ON_START, true) && Indexer.allowed(app)) lookInCamera(app, manual = false) else Indexer.exifPass(app)
+            // What is new is not offered at a start any more: the shelf says that it is there, and the gallery shows it.
+            if (AppState.bool(AppState.SCAN_ON_START, true) && Indexer.allowed(app)) Fresh.look(app)
+            Indexer.exifPass(app)
         }
     }
 
@@ -99,10 +114,13 @@ object Work {
         val app = context.applicationContext
         Nav.searching = true
         try {
-            val all = Indexer.camera(app)
-            val moved = Library.readdress(app, all)
-            if (moved > 0) Diag.index(app, "readdressed: $moved photos are known to the system's index under a new address")
-            Indexer.dropVanished(app, all)
+            val all = looking.withLock {
+                Indexer.camera(app).also { all ->
+                    val moved = Library.readdress(app, all)
+                    if (moved > 0) Diag.index(app, "readdressed: $moved photos are known to the system's index under a new address")
+                    Indexer.dropVanished(app, all)
+                }
+            }
             val adopted = Library.adopt(app, all)
             if (adopted > 0) Diag.index(app, "adopted: $adopted photos from a picked directory are known to the system's index")
             val inDiary = Library.files()
@@ -152,7 +170,7 @@ fun Root(onOpenUi: () -> Unit) {
     val offered = Nav.offered
     val viewer = Nav.viewer
     when {
-        offered != null -> ImportScreen(offered, onLater = { Nav.offered = null; Work.scope.launch { Indexer.exifPass(context.applicationContext) } }) { chosen -> Work.takeIn(context, offered, chosen) }
+        offered != null -> ImportScreen(offered, Nav.beside?.takeIf { it.offered === offered }, onLater = { Nav.offered = null; Work.scope.launch { Indexer.exifPass(context.applicationContext) } }) { chosen -> Work.takeIn(context, offered, chosen) }
         viewer != null -> {
             BackHandler { Nav.viewer = null }
             ViewerScreen(viewer, onOpenUi = onOpenUi) { Nav.viewer = null }

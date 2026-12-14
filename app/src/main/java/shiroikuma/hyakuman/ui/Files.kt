@@ -174,6 +174,109 @@ object FileOps {
         }
     }
 
+    /**
+     * How far a run of new names is: [done] files of [total] are where they belong; the one it
+     * is at, by its old and its new name and the address of its picture. [settling] while the
+     * diary's index is written, [finished] when all is done — then with how many it [failed].
+     */
+    class Naming(val done: Int, val total: Int, val from: String = "", val to: String = "", val uri: String = "", val rotation: Int = 0,
+        val settling: Boolean = false, val finished: Boolean = false, val renamed: Int = 0, val failed: Int = 0)
+
+    /** Null while no run is on and none is being looked at. */
+    var naming by mutableStateOf<Naming?>(null)
+
+    /** The run of new names is to end after the file it is at; what was renamed stays renamed. */
+    @Volatile var stopNaming = false
+
+    /**
+     * Tells the system's index that [gone] are there no longer and that [there] are, and waits
+     * until it knows all of [there] — [each] hears of every one as it is known — or until it
+     * takes too long. Gives the addresses it has for them, by their paths.
+     */
+    private suspend fun scannedAll(context: Context, gone: List<String>, there: List<String>, each: (String) -> Unit): Map<String, Uri> {
+        val found = java.util.concurrent.ConcurrentHashMap<String, Uri>()
+        if (gone.isNotEmpty()) MediaScannerConnection.scanFile(context, gone.toTypedArray(), null, null)
+        if (there.isEmpty()) return found
+        val left = java.util.concurrent.atomic.AtomicInteger(there.size)
+        // What the index says after the wait is over is heard by no one: a late word must not be taken for the state of the run.
+        val waited = java.util.concurrent.atomic.AtomicBoolean(true)
+        withTimeoutOrNull(10_000L + 400L * there.size) {
+            suspendCancellableCoroutine { waiting ->
+                MediaScannerConnection.scanFile(context, there.toTypedArray(), null) { path, uri ->
+                    if (!waited.get()) return@scanFile
+                    if (path != null && uri != null) found[path] = uri
+                    if (path != null) each(path)
+                    if (left.decrementAndGet() == 0 && waiting.isActive) waiting.resume(Unit)
+                }
+            }
+        }
+        waited.set(false)
+        return found
+    }
+
+    /**
+     * Gives many files new names at once — each picture of [names] the name beside it, in its
+     * own directory. A name that is taken by then is given a number, as [style] writes it. Off
+     * the main thread, some dozens of files at a time; [naming] says how far it is, file by
+     * file, and what came of it at the end. [stopNaming] ends it early.
+     */
+    fun rename(context: Context, names: List<Pair<Long, String>>, style: Int) {
+        if (names.isEmpty() || naming != null) return
+        if (!allowed()) { need = true; return }
+        val app = context.applicationContext
+        val total = names.size
+        stopNaming = false
+        naming = Naming(0, total)
+        Work.scope.launch {
+            var done = 0
+            var failed = 0
+            var outside = false
+            val moved = ArrayList<Library.Moved>()
+            // The last file that was shown stays in the ring while the rest is settled.
+            var last = Naming(0, total)
+            try {
+                for (chunk in names.chunked(40)) {
+                    if (stopNaming) break
+                    val renamed = ArrayList<Triple<Photo, File, File>>()
+                    for ((id, wanted) in chunk) {
+                        if (stopNaming) break
+                        val photo = anyPhoto(id)
+                        val from = photo?.let { path(app, it) }?.let { File(it) }?.takeIf { it.isFile }
+                        val clean = wanted.trim().replace('/', '_')
+                        if (photo == null || from == null || clean.isEmpty()) { failed++; continue }
+                        val ok = runCatching {
+                            val to = File(from.parentFile, shiroikuma.hyakuman.diary.NameFix.free(clean, style) { File(from.parentFile, it).exists() })
+                            from.renameTo(to).also { if (it) renamed += Triple(photo, from, to) }
+                        }.getOrDefault(false)
+                        if (!ok) failed++
+                    }
+                    // A file is done when the system's index knows its new name.
+                    val before = done + failed
+                    val byPath = renamed.associateBy { it.third.path }
+                    val told = java.util.concurrent.atomic.AtomicInteger(0)
+                    val known = scannedAll(app, renamed.map { it.second.path }, renamed.map { it.third.path }) { path ->
+                        byPath[path]?.let { (photo, from, to) ->
+                            Naming(before + told.incrementAndGet(), total, from.name, to.name, Uri.fromFile(to).toString(), photo.rotation).let { last = it; naming = it }
+                        }
+                    }
+                    renamed.forEach { (photo, _, to) ->
+                        if (photo.id < 0) { outside = true; return@forEach }
+                        // Outside the camera's directories the system's address would be taken for a photo that vanished: there the file's own path is the address.
+                        val address = known[to.path]?.takeIf { "/DCIM/" in to.path } ?: Uri.fromFile(to)
+                        moved += Library.Moved(photo.id, address.toString(), Indexer.relativeDir(to.path), to.name)
+                    }
+                    done += renamed.size
+                    naming = Naming(done + failed, total, last.from, last.to, last.uri, last.rotation)
+                }
+                naming = Naming(done + failed, total, last.from, last.to, last.uri, last.rotation, settling = true)
+            } finally {
+                if (moved.isNotEmpty()) runCatching { Library.relocate(app, moved) }
+                if (outside) Sources.againAll()
+                naming = Naming(total, total, last.from, last.to, last.uri, last.rotation, finished = true, renamed = done, failed = failed)
+            }
+        }
+    }
+
     /** Hands pictures to another app. A photo that is known by its path is first given the address the system's index has for it. */
     fun share(context: Context, photos: List<Photo>) {
         if (photos.isEmpty()) return
@@ -205,6 +308,8 @@ fun FileDialogs() {
     }
     // Where to is asked by the system's own picker.
     LaunchedEffect(ask) { if (ask != null && (ask.kind == FileOps.MOVE || ask.kind == FileOps.COPY)) { Nav.keepPages = true; if (runCatching { picker.launch(null) }.isFailure) FileOps.ask = null } }
+
+    NamingDialog()
 
     if (FileOps.need) SkDialog(
         onDismiss = { FileOps.need = false }, title = stringResource(R.string.file_access), icon = Icons.Rounded.FolderOpen, iconTint = SkUi.color(SkRole.ICON_SHARE),

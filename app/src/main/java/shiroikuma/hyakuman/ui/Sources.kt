@@ -33,6 +33,7 @@ object Sources {
     private val byId = ConcurrentHashMap<Long, Photo>()
     private val candidates = ConcurrentHashMap<Long, Candidate>()
     private val counter = AtomicLong(0)
+    private val ids = ConcurrentHashMap<String, Long>()
 
     /** Counts on whenever a directory is to be read anew. */
     var revision by mutableStateOf(0)
@@ -67,6 +68,23 @@ object Sources {
         if (source.startsWith("s:")) name(source.drop(2)) else source.drop(2).trimEnd('/').substringAfterLast('/').ifEmpty { source.drop(2) }
     }
 
+    /** Whether the app still holds the grant to read the directory: a diary restored into a new installation holds none. */
+    fun granted(context: Context, tree: String): Boolean = runCatching { context.contentResolver.persistedUriPermissions.any { it.isReadPermission && it.uri.toString() == tree } }.getOrDefault(false)
+
+    /** The directory was allowed again, under the address [now]: it takes the place of [was], with its pill, its name and how deep it is read. */
+    fun allowedAgain(was: String, now: String) {
+        if (was != now) {
+            val pills = pills()
+            AppState.set(KEY, trees().map { if (it == was) now else it }.distinct(), '|')
+            setPills(pills.map { if (it == "s:$was") "s:$now" else it })
+            given("s:$was").takeIf { it.isNotEmpty() }?.let { give("s:$now", it); AppState.remove("gallery_name_s:$was") }
+            if (!deep(was)) AppState.set(SHALLOW, AppState.list(SHALLOW, '|').map { if (it == was) now else it }.distinct(), '|')
+            read.remove(was)
+        }
+        read.remove(now)
+        revision++
+    }
+
     /** The directory is no longer in the list; nothing in it is touched. */
     fun drop(tree: String) {
         setPills(pills() - "s:$tree")
@@ -92,15 +110,32 @@ object Sources {
     /** The pictures of the directory, oldest first, with those below it where it is read so. Never on the main thread: the first call reads the directory. */
     fun read(context: Context, tree: String): List<Photo> {
         val all = read[tree] ?: synchronized(this) {
-            read[tree] ?: Indexer.tree(context.applicationContext, Uri.parse(tree)).map { found ->
-                val id = -counter.incrementAndGet()
-                candidates[id] = found
-                Photo(id, found.uri, found.dir, found.name, found.taken, false, 0, 0, 0, false, false, video = found.video).also { byId[id] = it }
-            }.sortedBy { it.taken }.also { read[tree] = it }
+            read[tree] ?: built(context, tree).also { read[tree] = it }
         }
         if (deep(tree)) return all
         val root = root(tree)
         return all.filter { it.dir == root }
+    }
+
+    private fun built(context: Context, tree: String): List<Photo> = known(Indexer.tree(context.applicationContext, Uri.parse(tree))).sortedBy { it.taken }
+
+    /**
+     * What was found outside the diary as pictures: each has a number below zero, which stays
+     * its own — by its address — for as long as the app lives, however often it is found again.
+     */
+    fun known(found: List<Candidate>): List<Photo> = found.map { one ->
+        val id = ids.getOrPut(one.uri) { -counter.incrementAndGet() }
+        candidates[id] = one
+        byId[id]?.takeIf { it.dir == one.dir && it.name == one.name && it.taken == one.taken }
+            ?: Photo(id, one.uri, one.dir, one.name, one.taken, false, one.width, one.height, one.rotation, false, false, video = one.video).also { byId[id] = it }
+    }
+
+    /** The directory is read again, behind what is shown of it; what is shown changes only where the directory did. Never on the main thread. */
+    fun refresh(context: Context, tree: String) {
+        val before = read[tree] ?: return
+        val now = built(context, tree)
+        if (read[tree] !== before) return
+        if (now.size != before.size || now.indices.any { now[it] !== before[it] }) { read[tree] = now; revision++ }
     }
 
     /** The directory is read anew when it is next looked at. */

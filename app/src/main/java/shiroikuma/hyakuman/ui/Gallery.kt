@@ -103,6 +103,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import shiroikuma.hyakuman.R
@@ -147,8 +149,8 @@ object Gallery {
     /** The photos that are hidden from the pages are here too. */
     const val HIDDEN = "gallery_hidden"
 
-    /** The albums, not every photo. */
-    var albums by mutableStateOf(false)
+    /** What stands where no source is open: 0 every photo, 1 the albums of the diary, 2 the directories outside it. */
+    var page by mutableStateOf(0)
 
     /**
      * What is looked at: null every photo of the diary; "d:" and a directory, the diary's photos
@@ -177,7 +179,7 @@ object Gallery {
         this.source = source
         this.desk = desk
         if (desk) DeskState.shuffle()
-        if (source == null && desk) albums = false
+        if (source == null && desk) page = 0
         Nav.view = VIEW
     }
 }
@@ -190,6 +192,9 @@ private sealed class Cell(val key: String) {
 
 private class Seen(val source: String?, val all: List<Photo>, val cells: List<Cell>, val photos: Int, val videos: Int)
 private class Album(val dir: String, val count: Int, val cover: Photo)
+
+/** What is shown, by how it stands to the diary: the new pictures, those that were left out on the selection screen, and those that are in it. */
+private class Standing(val fresh: List<Photo>, val ignored: List<Photo>, val held: List<Photo>)
 
 private sealed class Entry(val key: String) {
     class Title(val text: Int, val note: Int = 0) : Entry("t$text")
@@ -206,10 +211,13 @@ private fun inAlbum(dir: String): List<Photo> {
     return Library.photos.filter { it.dir == dir || (deep && it.dir.startsWith("$dir/")) }
 }
 
+/** The diary's photos with the pictures of [source] that are not in the diary yet among them, oldest first. */
+private fun withFresh(photos: List<Photo>, source: String?): List<Photo> = Fresh.of(source).let { fresh -> if (fresh.isEmpty()) photos else (photos + fresh).sortedBy { it.taken } }
+
 /** The photos of a source, oldest first. Never on the main thread: a directory outside the diary is read here. */
 private fun sourcePhotos(context: android.content.Context, source: String?): List<Photo> = when {
-    source == null -> Library.photos
-    source.startsWith("d:") -> inAlbum(source.drop(2))
+    source == null -> withFresh(Library.photos, source)
+    source.startsWith("d:") -> withFresh(inAlbum(source.drop(2)), source)
     source.startsWith("b:") -> Library.photosOf(Library.book(source.drop(2).toLongOrNull() ?: 0L))
     else -> Sources.read(context, source.drop(2))
 }
@@ -240,7 +248,8 @@ fun GalleryScreen(onBack: () -> Unit) {
     val kind = AppState.int(Gallery.KIND, 0)
     val hidden = AppState.bool(Gallery.HIDDEN, true)
     val source = Gallery.source
-    val listing = Gallery.albums && source == null
+    val page = Gallery.page
+    val listing = page != 0 && source == null
     val outside = source?.startsWith("s:") == true
     val desk = Gallery.desk
     val shut = Gallery.shut
@@ -261,7 +270,35 @@ fun GalleryScreen(onBack: () -> Unit) {
         }
     }
 
-    val found by produceState<Seen?>(null, revision, reread, group, oldest, kind, hidden, source, shut, deepAlbums, shallow, Trips.revision, listing) {
+    // A directory outside the diary whose grant is missing — the diary was restored into a new installation — is asked for again, by itself.
+    var ungranted by remember { mutableStateOf<String?>(null) }
+    val regrant = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        val was = ungranted
+        ungranted = null
+        if (tree != null && was != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            Sources.allowedAgain(was, tree.toString())
+            if (Gallery.source == "s:$was") Gallery.source = "s:$tree"
+        }
+    }
+    LaunchedEffect(source, reread) {
+        val tree = source?.takeIf { it.startsWith("s:") }?.drop(2)
+        ungranted = tree?.takeIf { !Sources.granted(context, it) }
+    }
+    ungranted?.let { tree ->
+        SkDialog(onDismiss = { ungranted = null }, title = stringResource(R.string.grant_title), icon = Icons.Rounded.Folder, iconTint = SkUi.color(SkRole.ICON_SHARE),
+            buttons = {
+                SkPill(stringResource(R.string.sk_cancel)) { ungranted = null }
+                SkPill(stringResource(R.string.grant_choose), main = true, opens = true) {
+                    Nav.keepPages = true
+                    // The system's picker opens at the directory itself, where it can.
+                    val at = runCatching { android.provider.DocumentsContract.buildDocumentUriUsingTree(android.net.Uri.parse(tree), android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(tree))) }.getOrNull()
+                    if (runCatching { regrant.launch(at) }.isFailure) ungranted = null
+                }
+            }) { Text(stringResource(R.string.grant_note, Sources.called("s:$tree")), color = SkUi.color(SkRole.DIALOG_TEXT), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp) }
+    }
+
+    val found by produceState<Seen?>(null, revision, reread, group, oldest, kind, hidden, source, shut, deepAlbums, shallow, Trips.revision, listing, Fresh.revision) {
         if (listing) return@produceState
         value = offMain {
             val all = kept(sourcePhotos(context.applicationContext, source), kind, hidden).let { if (oldest) it else it.asReversed() }
@@ -283,20 +320,59 @@ fun GalleryScreen(onBack: () -> Unit) {
     }
     // What was read for another source is not this one's.
     val shown = found?.takeIf { it.source == source }
+    // The files of what is shown that could have a better name.
+    val rules = Names.rules()
+    val here = source ?: ""
+    // Whatever is entered is looked at anew, and again when the app is in front again: the system's index for the diary's own
+    // directories, the directory itself for one outside the diary. What is shown stays until something else was found.
+    val returned = Nav.returned
+    LaunchedEffect(source, listing, returned, reread) {
+        if (!listing && (source == null || source.startsWith("d:"))) withContext(Dispatchers.IO) { Fresh.look(context.applicationContext) }
+    }
+    LaunchedEffect(source, listing, returned) {
+        if (!listing && source != null && source.startsWith("s:")) withContext(Dispatchers.IO) { runCatching { Sources.refresh(context.applicationContext, source.drop(2)) } }
+    }
+    // The pictures among the diary's own that are not in it yet.
+    // Those that were neither taken in nor left out on the selection screen are new; those left out there are remembered as that.
+    val standing by produceState(Standing(emptyList(), emptyList(), emptyList()), shown, revision) {
+        value = if (shown == null || shown.source?.startsWith("b:") == true) Standing(emptyList(), emptyList(), emptyList()) else offMain {
+            val inDiary = Library.files()
+            val seen = Library.seen(context.applicationContext)
+            val (held, loose) = shown.all.partition { it.id > 0 || Library.file(it.dir, it.name) in inDiary }
+            val (left, new) = loose.partition { it.uri in seen || Library.file(it.dir, it.name) in seen }
+            Standing(new, left, held)
+        }
+    }
+    val fresh = standing.fresh
+    val freshIds = remember(fresh) { fresh.mapTo(HashSet()) { it.id } }
+    val proposed by produceState<List<shiroikuma.hyakuman.diary.NameFix.Proposal>?>(null, shown, rules) {
+        if (shown != null) value = offMain { Names.propose(shown.all, shown.source, rules) }.also { if (Names.at == here) Names.last = it }
+    }
+    // Back from the viewer, the list stands as it was left until it has been reckoned anew.
+    val fixes = proposed ?: Names.last.takeIf { Names.at == here } ?: emptyList()
+    // The list holds every file that can be renamed, or the new pictures alone where it was opened for them.
+    val only = Names.only
+    val listed = remember(fixes, only) { if (only == null) fixes else fixes.filter { it.id in only } }
+    val naming = Names.at == here && !listing && !desk && listed.isNotEmpty()
+    // The list shuts when nothing is left in it.
+    LaunchedEffect(proposed, listed) { if (proposed != null && listed.isEmpty() && Names.at == here) Names.at = null }
     val trees = Sources.trees()
     val pills = Sources.pills()
     // The source, by its key, that is being given a name.
     var renaming by remember { mutableStateOf<String?>(null) }
-    val entries by produceState<List<Entry>?>(null, revision, kind, hidden, deepAlbums, trees, pills) {
+    val entries by produceState<List<Entry>?>(null, revision, kind, hidden, deepAlbums, trees, pills, page) {
         value = offMain {
             val diary = kept(Library.photos, kind, hidden).map { it.dir }.distinct().map { dir -> kept(inAlbum(dir), kind, hidden).let { Album(dir, it.size, it.last()) } }.sortedByDescending { it.count }
                 .let { all -> all.sortedBy { album -> pills.indexOf("d:" + album.dir).let { if (it < 0) Int.MAX_VALUE else it } } }
             buildList<Entry> {
-                if (diary.isNotEmpty()) add(Entry.Title(R.string.gallery_diary_albums))
-                diary.forEach { add(Entry.Diary(it)) }
-                add(Entry.Title(R.string.gallery_dirs, R.string.gallery_dirs_note))
-                trees.sortedBy { tree -> pills.indexOf("s:$tree").let { if (it < 0) Int.MAX_VALUE else it } }.forEach { add(Entry.Outside(it)) }
-                add(Entry.Add)
+                if (page == 1) {
+                    if (diary.isNotEmpty()) add(Entry.Title(R.string.gallery_diary_albums))
+                    diary.forEach { add(Entry.Diary(it)) }
+                } else {
+                    add(Entry.Title(R.string.gallery_dirs, R.string.gallery_dirs_note))
+                    trees.sortedBy { tree -> pills.indexOf("s:$tree").let { if (it < 0) Int.MAX_VALUE else it } }.forEach { add(Entry.Outside(it)) }
+                    add(Entry.Add)
+                }
             }
         }
     }
@@ -309,13 +385,14 @@ fun GalleryScreen(onBack: () -> Unit) {
         if (book || source == null) onBack()
     }
     BackHandler(source != null) { leave() }
+    BackHandler(naming) { Names.at = null }
     Column(Modifier.fillMaxSize().background(SkUi.color(SkRole.GROUND))) {
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.sk_back), tint = SkUi.color(SkRole.ICON_BUTTON),
                 modifier = Modifier.skIconFrame().clip(CircleShape).clickable { leave() }.padding(10.dp).size(24.dp))
             Column(Modifier.weight(1f).padding(start = 6.dp)) {
                 val title = when {
-                    listing -> stringResource(R.string.gallery_albums)
+                    listing -> stringResource(if (page == 1) R.string.gallery_albums else R.string.gallery_directories)
                     source == null -> stringResource(if (desk) R.string.desk_title else R.string.gallery_title)
                     source.startsWith("b:") -> bookTitle(Library.book(source.drop(2).toLongOrNull() ?: 0L))
                     else -> Sources.called(source)
@@ -352,8 +429,9 @@ fun GalleryScreen(onBack: () -> Unit) {
                 icon, stringResource(label), tint = SkUi.color(tint),
                 modifier = Modifier.padding(3.dp).skPillFrame(on, SkUi.color(SkRole.PILL_FRAME), CircleShape).clip(CircleShape).clickable(onClick = onClick).padding(10.dp).size(24.dp),
             )
-            Round(Icons.Rounded.PhotoLibrary, R.string.gallery_all, SkRole.ICON_VIEW, !Gallery.albums && source == null) { Gallery.albums = false; Gallery.source = null; Gallery.picked = emptySet() }
-            Round(Icons.Rounded.PhotoAlbum, R.string.gallery_albums, SkRole.ICON_SHARE, listing) { Gallery.albums = true; Gallery.source = null; Gallery.picked = emptySet() }
+            Round(Icons.Rounded.PhotoLibrary, R.string.gallery_all, SkRole.ICON_VIEW, page == 0 && source == null) { Gallery.page = 0; Gallery.source = null; Gallery.picked = emptySet() }
+            Round(Icons.Rounded.PhotoAlbum, R.string.gallery_albums, SkRole.ICON_SHARE, page == 1 && source == null) { Gallery.page = 1; Gallery.source = null; Gallery.picked = emptySet() }
+            Round(Icons.Rounded.Folder, R.string.gallery_directories, SkRole.ICON_SHARE, page == 2 && source == null) { Gallery.page = 2; Gallery.source = null; Gallery.picked = emptySet() }
             if (pills.isNotEmpty()) Box(Modifier.padding(horizontal = 8.dp).size(1.dp, 30.dp).background(SkUi.color(SkRole.LIST_DIVIDER)))
             SourcePills(pills, source, Modifier.weight(1f), onRename = { renaming = it }) { key ->
                 if (source != key) { Gallery.picked = emptySet(); if (desk) DeskState.shuffle() }
@@ -415,6 +493,7 @@ fun GalleryScreen(onBack: () -> Unit) {
         val cells = shown.cells
         if (shown.all.isEmpty()) { Text(stringResource(R.string.stream_none), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp, modifier = Modifier.padding(24.dp)); return@Column }
         if (desk) { Desk(shown.all); return@Column }
+        if (naming) { NamesList(listed); return@Column }
         // Pictures are marked by a long touch; what is done with the marked ones stands at the head.
         if (picked.isNotEmpty()) Column(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(horizontal = 12.dp).padding(bottom = 8.dp)) {
             Text(stringResource(R.string.gallery_picked, picked.size), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp(), modifier = Modifier.padding(bottom = 6.dp))
@@ -432,6 +511,8 @@ fun GalleryScreen(onBack: () -> Unit) {
                 SkPill(stringResource(R.string.stream_unmark), icon = Icons.Rounded.Deselect, iconTint = SkUi.color(SkRole.ICON_BLOCK)) { Gallery.picked = emptySet() }
             }
         }
+        NamesBox(fixes.size) { Names.open(here, fixes) }
+        FreshBox(fresh, standing.ignored, standing.held, source == null, fixes) { ids -> Names.open(here, fixes, ids) }
         // Another source has its own place in its list, forgotten when it is left.
         val state = if (source == null) Gallery.grid else remember(source) { LazyGridState() }
         PinchGrid(state, Gallery.CELL, 104, cells.size, label = { i ->
@@ -466,6 +547,9 @@ fun GalleryScreen(onBack: () -> Unit) {
                             ) {
                                 PhotoImage(cell.photo, px, Modifier.fillMaxSize().alpha(if (cell.photo.hidden) 0.45f else 1f), crop = square)
                                 if (cell.photo.video) PlayMark(Modifier.align(Alignment.Center), side * 0.32f)
+                                // Not in the diary yet, among photos that are: a dot in the accent colour.
+                                // New — neither in the diary nor left out of it yet: a dot in the accent colour. What was left out stands there without a mark.
+                                if (id in freshIds) Box(Modifier.align(Alignment.TopStart).padding(4.dp).size(side * 0.13f).clip(CircleShape).background(SkUi.color(SkRole.GROUND)).padding(2.dp).clip(CircleShape).background(SkUi.color(SkRole.ACCENT)))
                                 if (cell.photo.hidden) Icon(Icons.Rounded.VisibilityOff, stringResource(R.string.viewer_hidden), tint = SkUi.color(SkRole.ICON_BLOCK),
                                     modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(side * 0.2f))
                             }
@@ -476,6 +560,7 @@ fun GalleryScreen(onBack: () -> Unit) {
         }
     }
     if (setting) GallerySettings { setting = false }
+    NamesSettings()
     renaming?.let { key ->
         var name by remember(key) { mutableStateOf(Sources.given(key)) }
         SkDialog(onDismiss = { renaming = null }, title = stringResource(R.string.book_rename), icon = Icons.Rounded.Edit, iconTint = SkUi.color(SkRole.ICON_CONTACT),
@@ -598,6 +683,7 @@ private fun GallerySettings(onClose: () -> Unit) {
             ToggleRow(stringResource(R.string.gallery_square), AppState.bool(Gallery.SQUARE, true), level = 0, icon = Icons.Rounded.Crop) { AppState.set(Gallery.SQUARE, it) }
             ToggleRow(stringResource(R.string.gallery_hidden), AppState.bool(Gallery.HIDDEN, true), level = 0, icon = Icons.Rounded.VisibilityOff, tint = SkRole.ICON_BLOCK) { AppState.set(Gallery.HIDDEN, it) }
             Text(stringResource(R.string.gallery_pinch_note), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+            SkPill(stringResource(R.string.names_settings), opens = true, icon = Icons.Rounded.DriveFileRenameOutline, iconTint = SkUi.color(SkRole.ICON_CONTACT)) { onClose(); Names.setting = true }
         }
     }
 }

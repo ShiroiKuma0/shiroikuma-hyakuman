@@ -1,5 +1,101 @@
 # Changelog
 
+## Unreleased
+
+### 白い熊 百万瞬間
+
+Names of files (`0.1.2+000`):
+
+- The gallery proposes better names for files: `20261214_111301.jpg` — the day and the time,
+  and the file's own ending. A boxed line above the squares says how many files of what is
+  shown can be renamed; "Show" lists them in place of the squares, each with its picture, its
+  name — dim — and the name it would be given, and a tick. All are ticked at first.
+- A name that holds its date in another way is rewritten from that date: the camera's `IMG_`
+  and `VID_` lose their prefix, and the common other forms (`2026-12-14 11.13.01`,
+  `signal-2026-12-14-111301`, `photo_2026-12-14_11-13-01`, thousandths behind the time) are
+  read too. What follows the date stays (`IMG_20261214_111301_1.jpg` → `20261214_111301_1.jpg`).
+- A name that holds no date is given the moment the photo was taken, as the photo itself
+  says it. A photo that does not say when it was taken is not proposed a name. A name of
+  Google's camera (`PXL_`) holds Greenwich's time and goes by the photo's own.
+- Two files are never proposed one name: the later one is given a number.
+- "Rename" renames the ticked files, a few hundred at a time, and the line says how far it
+  is; a photo of the diary stays the same photo. "Ignore" never proposes the ticked files
+  again. "Not in this directory" chooses directories in which nothing is proposed any more.
+- Screenshots are left as they are.
+- While files are renamed, a dialog shows how far it is, file by file: a ring that fills,
+  with a light going round it and the picture of the file it is at in its middle, the count,
+  and the old and the new name; at the end a mark, and what came of it (`0.1.2+001`).
+- "How names are proposed", from the list and from "How the gallery is shown", sets all of
+  it: either kind of proposal on or off; dates in another form rewritten, only `IMG_` and
+  `VID_`, or left alone; photos with no time of their own never proposed, proposed unticked
+  or ticked; the number written `_1`, `-1` or `(1)`; what follows the date kept or dropped;
+  screenshots; whether "Not in this directory" holds for names with a date and for the
+  directories below. The directories and files that were set aside are listed there and can
+  be proposed again.
+
+New pictures in the gallery (`0.1.3+000`):
+
+- The gallery looks at what it shows whenever it is entered, and again whenever the app is
+  in front after it was away: "All photos" and every album at the system's index, a
+  directory outside the diary at the directory itself. What is shown stays in place and
+  changes only where something else was found.
+- Pictures that are not in the diary yet stand among the diary's own, in "All photos" and
+  in the album of their directory, marked with a dot in the accent colour. They are opened,
+  marked, renamed, moved and deleted as the pictures of a directory outside the diary are.
+- New is what was neither taken in nor left out on the selection screen. A picture that was
+  left out there stays in the gallery, without a mark, and is not offered again.
+- A boxed line under the one of the names says how many new ones there are — in "All
+  photos", in an album and in a directory outside the diary — with two pills: "Import into
+  the diary" opens the selection screen with them, all ticked; "Clean in 白い熊 写真掃除" hands
+  their directory over, opened at the newest of them.
+- The selection screen, opened from there, has three parts: the new pictures, ticked; the
+  pictures of the same directory that are in the diary already, dim, with a mark and not to
+  be ticked; and those that were left out before, unticked, with a mark of their own, which
+  a tap ticks after all. "Tick everything that is not in the diary" ticks the new ones and
+  those left out before.
+- The gallery has a third round button, "Directories": the directories outside the diary
+  stand on a page of their own, and "Albums" holds the albums of the diary alone.
+- A photo whose file is gone leaves the diary at that look, as at a start.
+- A picture outside the diary keeps its number while the app lives, however often its
+  directory is read again: what was marked stays marked.
+
+New pictures from the shelf (`0.1.3+001`):
+
+- The selection screen no longer opens at a start. Where new pictures were found — at a
+  start, and whenever the app is in front again — a boxed line on the shelf says how many,
+  and "See in the gallery" leads to them, at the head of "All photos".
+- The box of the new pictures in the gallery has a third pill, first in the row: "Fix the
+  names" renames the new pictures at one touch, to what the list of names proposes for them.
+  The pills stand in the order they are gone through: the names, 白い熊 写真掃除, the diary.
+- "Look for new camera photos" in the shelf's menu opens the selection screen as before.
+
+The run of new names (`0.1.3+002`):
+
+- Repaired: the dialog of a run of new names could stay for ever at "54 of 54" where the
+  system's index answered late; the files had been renamed, but the app had to be closed.
+- "Fix the names" in the box of the new pictures no longer renames at once: it opens the
+  list of names with the new pictures alone, all ticked, so that some can be unticked.
+  "Rename" in the list renames at that touch, without a second question.
+- The dialog has "Cancel": the run ends after the file it is at, and what was renamed stays
+  renamed. The dialog says what the wait is for — the system is told of each new name — and
+  the last picture stays in the ring; at the end the mark stands over it.
+
+The selection screen and the names inside (`0.1.3+003`):
+
+- Opened from the gallery, the selection screen has a red "Cancel" in place of "Later": it
+  is left, and nothing is changed.
+- The names inside follow the app's name, 百万瞬間 — hyakumanshunkan: a backup is
+  `shiroikuma-hyakumanshunkan_<stamp>.zip` and calls itself `shiroikuma-hyakumanshunkan-backup`;
+  the app's own state lies in the preferences file `shiroikuma_hyakumanshunkan`, to which what
+  was kept under the former name is carried over at the first start; saved pages, PDFs and
+  diagnostic files begin with `hyakumanshunkan`. Backups under the former name are still
+  listed and restored.
+- What Android ties to an installation is asked for by itself when it is needed: the
+  permission to read photos whenever the diary holds photos and it is missing, once per
+  start; and a directory outside the diary whose grant is missing — as after a diary was
+  restored into a new installation — when it is entered, with the system's picker opened at
+  that directory.
+
 ## 0.1.1+023 — 2026-12-13
 
 ### 白い熊 百万瞬間

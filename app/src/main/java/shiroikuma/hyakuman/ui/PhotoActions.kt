@@ -295,7 +295,7 @@ fun ActionDialogs() {
     var pdfPages by remember { mutableStateOf<List<DiaryPage>?>(null) }
     // A journey's book carries the journey's name in the name of its file.
     val pdfJourney = journeyFile(Library.book(Nav.bookId), appLocale())
-    fun pdfName(pages: List<DiaryPage>) = "hyakuman_" + (if (pdfJourney.isEmpty()) "" else pdfJourney + "_") + (pages.firstOrNull()?.let { Captions.at(it.start).toLocalDate().toString() } ?: "book")
+    fun pdfName(pages: List<DiaryPage>) = "hyakumanshunkan_" + (if (pdfJourney.isEmpty()) "" else pdfJourney + "_") + (pages.firstOrNull()?.let { Captions.at(it.start).toLocalDate().toString() } ?: "book")
     val pdfPlace = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val pages = pdfPages
         pdfPages = null

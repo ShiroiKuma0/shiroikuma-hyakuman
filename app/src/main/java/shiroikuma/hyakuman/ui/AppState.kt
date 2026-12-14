@@ -7,7 +7,7 @@ import shiroikuma.hyakuman.sk.SkUi
 
 /**
  * What the app remembers across closing, apart from the diary's index: how the book is read and
- * how photos are found. One preferences file ("shiroikuma_hyakuman"), mirrored into Compose
+ * how photos are found. One preferences file ("shiroikuma_hyakumanshunkan"), mirrored into Compose
  * state; it travels in Export / Import as a whole.
  */
 object AppState {
@@ -60,6 +60,7 @@ object AppState {
 
     fun init(context: Context) {
         if (prefs != null) return
+        SkUi.carryOver(context)
         val p = context.applicationContext.getSharedPreferences(SkUi.APP_PREFS, Context.MODE_PRIVATE)
         prefs = p
         p.all.forEach { (k, v) -> if (v != null) values[k] = v }

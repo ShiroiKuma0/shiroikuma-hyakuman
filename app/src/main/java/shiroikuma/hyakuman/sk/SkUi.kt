@@ -323,7 +323,34 @@ object SkUi {
     const val PREFS = "shiroikuma_ui"
 
     /** The app's own state — the open tab, each tab's view, clocks — lives in a file of its own. */
-    const val APP_PREFS = "shiroikuma_hyakuman"
+    const val APP_PREFS = "shiroikuma_hyakumanshunkan"
+
+    /** The name that file had up to 0.1.3+002. */
+    private const val APP_PREFS_BEFORE = "shiroikuma_hyakuman"
+
+    /**
+     * What was kept under the file's former name is carried over to the present one, once: every
+     * key with its type. Call before the app's own state is first read.
+     */
+    fun carryOver(context: Context) {
+        val app = context.applicationContext
+        val now = app.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE)
+        if (now.all.isNotEmpty()) return
+        val was = app.getSharedPreferences(APP_PREFS_BEFORE, Context.MODE_PRIVATE)
+        if (was.all.isEmpty()) return
+        val e = now.edit()
+        was.all.forEach { (key, value) ->
+            when (value) {
+                is Boolean -> e.putBoolean(key, value)
+                is Int -> e.putInt(key, value)
+                is Long -> e.putLong(key, value)
+                is Float -> e.putFloat(key, value)
+                is String -> e.putString(key, value)
+                is Set<*> -> e.putStringSet(key, value.filterIsInstance<String>().toSet())
+            }
+        }
+        if (e.commit()) app.deleteSharedPreferences(APP_PREFS_BEFORE)
+    }
 
     private const val RECENT = "recent_colors"
     private const val ORDER = "section_order"

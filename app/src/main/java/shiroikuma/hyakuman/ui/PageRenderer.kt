@@ -194,7 +194,7 @@ object PageRenderer {
     }
 
     private fun name(page: DiaryPage): String =
-        "hyakuman_" + Captions.at(page.start).toLocalDate() + "_" + SimpleDateFormat("HH-mm-ss", Locale.ROOT).format(Date()) + ".jpg"
+        "hyakumanshunkan_" + Captions.at(page.start).toLocalDate() + "_" + SimpleDateFormat("HH-mm-ss", Locale.ROOT).format(Date()) + ".jpg"
 
     /** The directory under the phone's pictures that saved pages go to. */
     fun directory(): String = AppState.string(AppState.SAVE_DIR).replace('\\', '/').split('/').filter { it.isNotBlank() && it != "." && it != ".." }.joinToString("/").ifEmpty { "百万瞬間" }

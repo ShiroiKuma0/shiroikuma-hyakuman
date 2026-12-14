@@ -20,16 +20,20 @@ import org.json.JSONObject
 import shiroikuma.hyakuman.R
 
 /**
- * The backup of the app: one ZIP, named "shiroikuma-hyakuman_<yyyy-MM-dd_HH-mm-ss>.zip", with one
+ * The backup of the app: one ZIP, named "shiroikuma-hyakumanshunkan_<yyyy-MM-dd_HH-mm-ss>.zip", with one
  * entry per category. Nothing here touches a screen; the panel calls it.
  *
  * The app's own state is carried as it is stored: every key of the preferences file
- * "shiroikuma_hyakuman" with its type, whatever a later build keeps there.
+ * "shiroikuma_hyakumanshunkan" with its type, whatever a later build keeps there.
  */
 object SkBackup {
-    const val FORMAT = "shiroikuma-hyakuman-backup"
+    const val FORMAT = "shiroikuma-hyakumanshunkan-backup"
+
+    /** What a backup called itself, and its file, up to 0.1.3+002: those are still read. */
+    private const val FORMAT_BEFORE = "shiroikuma-hyakuman-backup"
+    private const val FILE_PREFIX_BEFORE = "shiroikuma-hyakuman_"
     const val VERSION = 1
-    const val FILE_PREFIX = "shiroikuma-hyakuman_"
+    const val FILE_PREFIX = "shiroikuma-hyakumanshunkan_"
     private const val MIME_ZIP = "application/zip"
 
     /** A font file larger than this is not restored, and neither is a JSON entry larger than [JSON_LIMIT]. */
@@ -196,7 +200,7 @@ object SkBackup {
                 val entry = zip.nextEntry ?: break
                 if (entry.name == "manifest.json") {
                     val manifest = readJson(zip)
-                    require(manifest.optString("format") == FORMAT && manifest.optInt("version", -1) in 1..VERSION) { "not a backup of this app" }
+                    require(manifest.optString("format").let { it == FORMAT || it == FORMAT_BEFORE } && manifest.optInt("version", -1) in 1..VERSION) { "not a backup of this app" }
                     known = true
                     continue
                 }
@@ -279,7 +283,7 @@ object SkBackup {
         context.contentResolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 val name = c.getString(0) ?: continue
-                if (!name.startsWith(FILE_PREFIX) || !name.endsWith(".zip")) continue
+                if (!(name.startsWith(FILE_PREFIX) || name.startsWith(FILE_PREFIX_BEFORE)) || !name.endsWith(".zip")) continue
                 val modified = c.getLong(1)
                 if (best == null || modified > best!!.second) best = name to modified
             }

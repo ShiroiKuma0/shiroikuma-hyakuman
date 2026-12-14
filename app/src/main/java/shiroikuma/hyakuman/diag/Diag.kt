@@ -16,15 +16,17 @@ import androidx.compose.runtime.setValue
 /**
  * Where recorded diagnostics live and what is done with them: counted, kept for a number of days,
  * exported, shared, purged. A recording writes one file per kind and day here, named
- * "hyakuman-<kind>_<yyyy-MM-dd>.txt" (or .tsv, .jsonl), behind a switch of its own that is off by
+ * "hyakumanshunkan-<kind>_<yyyy-MM-dd>.txt" (or .tsv, .jsonl), behind a switch of its own that is off by
  * default. There are two: the index trace (scans, imports, the EXIF pass) and the work trace
  * (the look for faces, the widget, PDFs, a restore of the index).
  *
  * A file is never named "*.log": the phone's nightly clean-up deletes those.
  */
 object Diag {
-    private const val APP = "hyakuman"
-    private val NAME = Regex("^$APP-([a-z0-9-]+)_(\\d{4}-\\d{2}-\\d{2})\\.(txt|tsv|jsonl)$")
+    private const val APP = "hyakumanshunkan"
+
+    // The files written under the former name, "hyakuman-…", are still known as the app's own.
+    private val NAME = Regex("^hyakuman(?:shunkan)?-([a-z0-9-]+)_(\\d{4}-\\d{2}-\\d{2})\\.(txt|tsv|jsonl)$")
 
     private const val PREFS = "shiroikuma_diag"
     private const val INDEX_ON = "index_on"

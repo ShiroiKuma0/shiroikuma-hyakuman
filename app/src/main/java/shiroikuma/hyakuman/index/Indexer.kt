@@ -53,8 +53,13 @@ object Indexer {
 
     fun isScreenshotDir(dir: String): Boolean = dir.split('/').any { it.equals("Screenshots", true) || it.equals("Screenshot", true) || it.equals("ScreenRecorder", true) }
 
-    /** Every image under DCIM that the system's index knows, newest first. */
-    fun camera(context: Context): List<Candidate> {
+    /** Whether a directory below the shared storage is one of the camera's. */
+    fun isCameraDir(dir: String): Boolean = dir == "DCIM" || dir.startsWith("DCIM/") || "/DCIM/" in "$dir/"
+
+    /** Every image under DCIM that the system's index knows — or, with [everywhere], every image it knows at all — newest first. */
+    fun camera(context: Context, everywhere: Boolean = false): List<Candidate> {
+        val where = if (everywhere) null else MediaStore.MediaColumns.DATA + " LIKE ?"
+        val what = if (everywhere) null else arrayOf("%/DCIM/%")
         val started = System.currentTimeMillis()
         val list = ArrayList<Candidate>()
         val columns = arrayOf(
@@ -62,7 +67,7 @@ object Indexer {
             MediaStore.Images.Media.DATE_MODIFIED, MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.HEIGHT, MediaStore.Images.Media.ORIENTATION,
         )
         runCatching {
-            context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, columns, MediaStore.Images.Media.DATA + " LIKE ?", arrayOf("%/DCIM/%"), null)?.use { c ->
+            context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, columns, where, what, null)?.use { c ->
                 while (c.moveToNext()) {
                     val path = c.getString(1) ?: continue
                     val taken = c.getLong(3).takeIf { it > 0 } ?: (c.getLong(4) * 1000)
@@ -82,7 +87,7 @@ object Indexer {
                     MediaStore.Video.Media._ID, MediaStore.Video.Media.DATA, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DATE_TAKEN,
                     MediaStore.Video.Media.DATE_MODIFIED, MediaStore.Video.Media.WIDTH, MediaStore.Video.Media.HEIGHT,
                 ) + (if (withTurn) arrayOf("orientation") else emptyArray())
-                context.contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, wanted, MediaStore.Video.Media.DATA + " LIKE ?", arrayOf("%/DCIM/%"), null)?.use { c ->
+                context.contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, wanted, where, what, null)?.use { c ->
                     while (c.moveToNext()) {
                         val path = c.getString(1) ?: continue
                         val taken = c.getLong(3).takeIf { it > 0 } ?: (c.getLong(4) * 1000)
