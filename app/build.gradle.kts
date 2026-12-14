@@ -30,13 +30,13 @@ fun keystoreSecret(name: String): String? =
         ?: keystoreProperties.getProperty("${name}File")?.let { file(it).readText().trim() }
 
 android {
-    namespace = "shiroikuma.hyakuman"
+    namespace = "shiroikuma.hyakumanshunkan"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "shiroikuma.hyakuman"
+        applicationId = "shiroikuma.hyakumanshunkan"
         // Android 8: java.time without desugaring, notification channels, adaptive icons.
         minSdk = 26
         targetSdk = 37
@@ -100,7 +100,7 @@ dependencies {
 
 // --- archive naming + the one build task ----------------------------------------------------------
 base {
-    archivesName = "shiroikuma-hyakuman_$fullVersionName"
+    archivesName = "shiroikuma-hyakumanshunkan_$fullVersionName"
 }
 
 tasks.register("buildFork") {
@@ -109,7 +109,7 @@ tasks.register("buildFork") {
     dependsOn("assembleRelease")
     // Configuration-cache-safe: every project-derived value is captured HERE; the doLast lambda must
     // not touch `layout` / `rootProject` / other project services.
-    val apkName = "shiroikuma-hyakuman_${fullVersionName}_arm64-v8a.apk"
+    val apkName = "shiroikuma-hyakumanshunkan_${fullVersionName}_arm64-v8a.apk"
     val outputDirProvider = layout.buildDirectory.dir("outputs/apk/release")
     val propsFile = rootProject.file("gradle.properties")
     val versionCode = versionCodeProperty

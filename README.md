@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.1.1+023`](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakuman/releases)
+**📥 Latest release: [`0.1.1+023`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
 
 </div>
 

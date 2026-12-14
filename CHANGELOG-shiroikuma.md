@@ -96,6 +96,15 @@ The selection screen and the names inside (`0.1.3+003`):
   restored into a new installation — when it is entered, with the system's picker opened at
   that directory.
 
+The app's new name (`0.1.4+000`):
+
+- The app is `shiroikuma.hyakumanshunkan` now, after its name 百万瞬間 — hyakumanshunkan; it
+  was `shiroikuma.hyakuman`. To Android it is another app, which stands beside the former
+  one and begins with an empty diary: the diary is carried over by "Export" in the former
+  app (`0.1.3+003`) and "Import" in this one.
+- The APK is `shiroikuma-hyakumanshunkan_<version>_arm64-v8a.apk`, the repository
+  `ShiroiKuma0/shiroikuma-hyakumanshunkan`.
+
 ## 0.1.1+023 — 2026-12-13
 
 ### 白い熊 百万瞬間

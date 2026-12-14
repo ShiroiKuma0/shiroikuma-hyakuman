@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">白い熊 百万瞬間</string>
     <string name="sk_ui_title" translatable="false">白い熊 百万瞬間 UI</string>
-    <string name="sk_about_repository" translatable="false">https://github.com/ShiroiKuma0/shiroikuma-hyakuman</string>
+    <string name="sk_about_repository" translatable="false">https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan</string>
     <string name="sk_about_author_value" translatable="false">白い熊</string>
     <string name="sk_about_licence_value" translatable="false">GPL-3.0-or-later</string>
     <string name="sk_about_places_value" translatable="false">GeoNames (geonames.org) · CC BY 4.0</string>

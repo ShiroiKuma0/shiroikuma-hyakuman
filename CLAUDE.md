@@ -1,4 +1,4 @@
-# 白い熊 百万瞬間 — shiroikuma-hyakuman
+# 白い熊 百万瞬間 — shiroikuma-hyakumanshunkan
 
 ## What this is
 
@@ -6,7 +6,7 @@ An own Android app, not a fork: a photo diary in the manner of Sony's abandoned 
 in the black-yellow look. It shows the phone's photos as a book — one page per day, a few of the
 day's photos picked and laid out by chance, new at every start of the app.
 
-- Label `白い熊 百万瞬間`, UI page `白い熊 百万瞬間 UI`, app ID and namespace `shiroikuma.hyakuman`.
+- Label `白い熊 百万瞬間`, UI page `白い熊 百万瞬間 UI`, app ID and namespace `shiroikuma.hyakumanshunkan`.
 - Kotlin, Jetpack Compose, one `:app` module, `minSdk 26`. No Fossify commons.
 - Licence GPL-3.0-or-later. The page curl is PageCurl 1.5.1 (Apache-2.0), vendored in
   `app/src/main/java/eu/wewox/pagecurl` and repaired there.
@@ -23,9 +23,9 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
 
 - Own project: branch `main` only, no upstream, no mirror branch.
 - Sync, commit and release are the global skills “up”, “c”, “p”, with the sheet
-  `~/.claude/skills/up/repos/shiroikuma-hyakuman.md`. “up” has nothing to do here.
+  `~/.claude/skills/up/repos/shiroikuma-hyakumanshunkan.md`. “up” has nothing to do here.
 - Never commit or push unless 白い熊 says so. The GitHub repository
-  `ShiroiKuma0/shiroikuma-hyakuman` is created at the first “/c”.
+  `ShiroiKuma0/shiroikuma-hyakumanshunkan` is created at the first “/c”.
 
 ## Version and build
 
@@ -42,7 +42,7 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
 
 ## Where things live
 
-`app/src/main/java/shiroikuma/hyakuman/`:
+`app/src/main/java/shiroikuma/hyakumanshunkan/`:
 
 | package | holds |
 | --- | --- |
@@ -79,7 +79,7 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
   only colour in XML is the window background in `themes.xml`.
 - **Designed for 21 000 photos**: nothing but drawing on the main thread; pictures are read at
   about the size they are shown at.
-- State other than the index lives in the preferences file `shiroikuma_hyakuman`; the theme's in
+- State other than the index lives in the preferences file `shiroikuma_hyakumanshunkan`; the theme's in
   `shiroikuma_ui`. Both travel in Export / Import. The index itself travels there too and is merged in, photos matched by their file.
 - **A journey is a run of photos, not of days**: from its first photo away from home to its
   last (`Journeys.Journey.from`/`to`), plus what was put into it by hand and minus what was
@@ -103,4 +103,8 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
   the selection screen. Nothing gets into the diary by that look. New is what is neither in the
   diary nor in the table `seen` (left out on the selection screen); what was left out stays
   visible, unmarked.
+- **The app was `shiroikuma.hyakuman` up to `0.1.3+003`** and is `shiroikuma.hyakumanshunkan` from
+  `0.1.4+000` on: another app to Android, with a diary of its own, filled by Export / Import.
+  A backup of the former name (`shiroikuma-hyakuman_….zip`, format `shiroikuma-hyakuman-backup`)
+  is still listed and restored. The keystore keeps its file name and alias.
 - No file written on the phone ends in `.log`.

@@ -10,6 +10,6 @@ parts of towns and towns that are no more are left out.
 The page-turn sound (app/src/main/res/raw/page_turn.wav) was synthesised for this app by
 .scratch/sound/page_turn.py and is part of it under the app's own licence.
 
-Finding what stands out in a photo (app/src/main/java/shiroikuma/hyakuman/crop/Saliency.kt) follows the idea
+Finding what stands out in a photo (app/src/main/java/shiroikuma/hyakumanshunkan/crop/Saliency.kt) follows the idea
 of smartcrop.js by Jonas Wagner (https://github.com/jwagner/smartcrop.js, MIT) in code written anew;
 none of its code is in the app.
