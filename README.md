@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.1.1+023`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
+**📥 Latest release: [`0.1.4+003`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
 
 </div>
 
@@ -25,13 +25,17 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
 - **A gallery, too.** Every photo as squares under the headings of their days, made larger and
   smaller with two fingers, with a handle that runs through all of it; albums by directory;
   and directories outside the diary, looked at where they lie without entering it, each with a
-  pill of its own at the head.
+  pill of its own at the head. Pictures that are on the phone and not in the diary yet stand
+  among the others, marked, until they are taken in.
 - **The desk.** The photos of a source shuffled into a ground of large and small pictures. Tap
   one and it lies on top, loose: drag it anywhere, turn it by a corner, resize it by an edge,
   flick it away — and another flies in from the other side.
 - **Files, at your command.** Rename, move, copy, delete and share, one picture or all that
   are marked. A photo of the diary that is renamed or moved stays the same photo, with its
   notes, journeys and remembered pages.
+- **Better names for files.** The gallery proposes `20261214_111301.jpg` — the day, the time
+  and the file's own ending — from the date in a file's name or from the photo itself; what
+  is ticked is renamed, the rest left alone or never proposed again.
 - **Cleaning.** A directory is handed over to
   [白い熊 写真掃除](https://github.com/ShiroiKuma0/shiroikuma-shashinsoji), which bundles shots of
   the same scene and puts the weaker ones away.
@@ -39,7 +43,8 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
   note, from a directory, or from a range of dates. Each can be read by day, by week or without
   a period, newest or oldest first, and with its own number of photos on a page. Two fingers
   make the books larger or smaller, a book held and carried is put elsewhere on the shelves,
-  and a search field leaves only the books called so.
+  and a search field leaves only the books called so. What the shelf offers stands at its
+  head as pills, in the order you carry them into; held, a pill says what it does.
 - **The diary chooses the day.** “On this day” opens at today's date in an earlier year, “On
   this day, year by year” shows that date in every year, “Surprise” opens somewhere by chance,
   and the “Rollercoaster” goes to another day with every swipe.
