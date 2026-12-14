@@ -105,6 +105,27 @@ The app's new name (`0.1.4+000`):
 - The APK is `shiroikuma-hyakumanshunkan_<version>_arm64-v8a.apk`, the repository
   `ShiroiKuma0/shiroikuma-hyakumanshunkan`.
 
+What the icons of the shelf do (`0.1.4+001`):
+
+- Holding one of the icons at the head of the shelf — gallery, desk, views of the diary, new
+  book, take in photos — opens a dialog that says what it does. The cog is the exception:
+  held, it opens the UI page.
+
+Pills at the head of the shelf (`0.1.4+002`):
+
+- The round icons at the head of the shelf are pills, each with its icon in a colour of its
+  own and its name; the cog is "Settings". They stand under the app's name, in as many rows
+  as the width needs.
+- A pill that is held and carried is put where it is let go, the others making room; the
+  order is kept and travels in Export / Import. Held and let go, a pill still says what it
+  does, and the cog opens the UI page.
+
+The cog and shorter names (`0.1.4+003`):
+
+- The cog is a round icon again, at the right of the app's name; it is no pill and is not
+  carried about. Tapped or held, it opens the UI page.
+- The pills "Views of the diary" and "Take in photos" are "Views" and "Add photos".
+
 ## 0.1.1+023 — 2026-12-13
 
 ### 白い熊 百万瞬間

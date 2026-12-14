@@ -92,6 +92,7 @@ import shiroikuma.hyakumanshunkan.data.Library
 import shiroikuma.hyakumanshunkan.index.Indexer
 import shiroikuma.hyakumanshunkan.sk.SkMenu
 import shiroikuma.hyakumanshunkan.sk.SkMenuItem
+import shiroikuma.hyakumanshunkan.sk.SkDialog
 import shiroikuma.hyakumanshunkan.sk.SkPill
 import shiroikuma.hyakumanshunkan.sk.SkRole
 import shiroikuma.hyakumanshunkan.sk.SkSize
@@ -129,6 +130,8 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var views by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    // Which of the pills at the head was held, to be told what it does; -1 is none.
+    var about by remember { mutableStateOf(-1) }
     // The key a journey's name is kept under, while it is being written.
     var naming by remember { mutableStateOf<String?>(null) }
     var undoing by remember { mutableStateOf<Int?>(null) }
@@ -148,39 +151,49 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
     val drop = remember { Drop() }
     val query = Nav.shelfQuery
     Column(Modifier.fillMaxSize().background(SkUi.color(SkRole.GROUND))) {
-        Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), color = SkUi.color(SkRole.BAR_TOP_TITLE), fontSize = (SkUi.size(SkSize.HEADING_SIZE) + 2).sp,
                 fontWeight = FontWeight(SkUi.size(SkSize.HEADING_WEIGHT)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            // The gallery: every photo, as squares under their days.
-            Icon(Icons.Rounded.PhotoLibrary, stringResource(R.string.gallery_title), tint = SkUi.color(SkRole.ICON_BUTTON),
-                modifier = Modifier.skIconFrame().clip(CircleShape).clickable { Gallery.desk = false; Nav.view = Gallery.VIEW }.padding(10.dp).size(24.dp))
-            // The desk: the same photos shuffled, to be picked up and flicked away. It opens over what the gallery last showed.
-            Icon(Icons.Rounded.Style, stringResource(R.string.desk_title), tint = SkUi.color(SkRole.ICON_BUTTON),
-                modifier = Modifier.skIconFrame().clip(CircleShape).clickable { Gallery.open(Gallery.source, desk = true) }.padding(10.dp).size(24.dp))
-            // The views over the whole diary, and the search of what was written by hand.
-            Box {
-                Icon(Icons.Rounded.Explore, stringResource(R.string.view_menu), tint = SkUi.color(SkRole.ICON_BUTTON),
-                    modifier = Modifier.skIconFrame().clip(CircleShape).clickable { views = true }.padding(10.dp).size(24.dp))
-                SkMenu(expanded = views, onDismiss = { views = false }) {
-                    SkMenuItem(stringResource(R.string.view_timeline), { views = false; Nav.view = 1 }, icon = Icons.Rounded.BarChart, tint = SkRole.ICON_VIEW, opens = true)
-                    SkMenuItem(stringResource(R.string.view_calendar), { views = false; Nav.view = 2 }, icon = Icons.Rounded.CalendarMonth, tint = SkRole.ICON_VIEW, opens = true)
-                    SkMenuItem(stringResource(R.string.view_years), { views = false; Nav.view = 3 }, icon = Icons.Rounded.ViewWeek, tint = SkRole.ICON_VIEW, opens = true)
-                    SkMenuItem(stringResource(R.string.view_search), { views = false; Nav.view = 4 }, icon = Icons.Rounded.Search, tint = SkRole.ICON_CONTACT, opens = true)
-                    SkMenuItem(stringResource(R.string.view_stream), { views = false; Nav.view = 5 }, icon = Icons.Rounded.Flight, tint = SkRole.ICON_SHARE, opens = true)
-                }
-            }
-            Icon(Icons.Rounded.LibraryAdd, stringResource(R.string.book_new), tint = SkUi.color(SkRole.ICON_BUTTON),
-                modifier = Modifier.skIconFrame().clip(CircleShape).clickable { adding = true }.padding(10.dp).size(24.dp))
-            Box {
-                Icon(Icons.Rounded.AddPhotoAlternate, stringResource(R.string.import_title), tint = SkUi.color(SkRole.ICON_BUTTON),
-                    modifier = Modifier.skIconFrame().clip(CircleShape).clickable { menu = true }.padding(10.dp).size(24.dp))
-                SkMenu(expanded = menu, onDismiss = { menu = false }) {
-                    SkMenuItem(stringResource(R.string.import_from_camera), { menu = false; actions.camera() }, icon = Icons.Rounded.ImageSearch, tint = SkRole.ICON_VIEW)
-                    SkMenuItem(stringResource(R.string.import_from_directory), { menu = false; actions.directory() }, icon = Icons.Rounded.FolderOpen, tint = SkRole.ICON_SHARE, opens = true)
-                }
-            }
+            // The cog stands beside the app's name; tapped or held, it opens the UI page.
             Icon(Icons.Rounded.Settings, stringResource(R.string.sk_ui_title), tint = SkUi.color(SkRole.ICON_BUTTON),
                 modifier = Modifier.skIconFrame().clip(CircleShape).combinedClickable(onLongClick = onOpenUi, onClick = onOpenUi).padding(10.dp).size(24.dp))
+        }
+        // What the shelf offers, as pills in as many rows as they need; held and carried, a pill is put elsewhere.
+        val pills = listOf(
+            // The gallery: every photo, as squares under their days.
+            BarPill("gallery", Icons.Rounded.PhotoLibrary, SkRole.ICON_VIEW, R.string.gallery_title) { Gallery.desk = false; Nav.view = Gallery.VIEW },
+            // The desk: the same photos shuffled, to be picked up and flicked away. It opens over what the gallery last showed.
+            BarPill("desk", Icons.Rounded.Style, SkRole.ICON_SHARE, R.string.desk_title) { Gallery.open(Gallery.source, desk = true) },
+            // The views over the whole diary, and the search of what was written by hand.
+            BarPill("views", Icons.Rounded.Explore, SkRole.ICON_CONTACT, R.string.shelf_pill_views) { views = true },
+            BarPill("book", Icons.Rounded.LibraryAdd, SkRole.ICON_CALL, R.string.book_new) { adding = true },
+            BarPill("import", Icons.Rounded.AddPhotoAlternate, SkRole.ICON_MESSAGE, R.string.shelf_pill_import) { menu = true },
+        )
+        // A pill that is held and let go says what it does.
+        ShelfBar(pills, Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
+            onHold = { about = pills.indexOfFirst { p -> p.key == it } }) { key ->
+            if (key == "views") SkMenu(expanded = views, onDismiss = { views = false }) {
+                SkMenuItem(stringResource(R.string.view_timeline), { views = false; Nav.view = 1 }, icon = Icons.Rounded.BarChart, tint = SkRole.ICON_VIEW, opens = true)
+                SkMenuItem(stringResource(R.string.view_calendar), { views = false; Nav.view = 2 }, icon = Icons.Rounded.CalendarMonth, tint = SkRole.ICON_VIEW, opens = true)
+                SkMenuItem(stringResource(R.string.view_years), { views = false; Nav.view = 3 }, icon = Icons.Rounded.ViewWeek, tint = SkRole.ICON_VIEW, opens = true)
+                SkMenuItem(stringResource(R.string.view_search), { views = false; Nav.view = 4 }, icon = Icons.Rounded.Search, tint = SkRole.ICON_CONTACT, opens = true)
+                SkMenuItem(stringResource(R.string.view_stream), { views = false; Nav.view = 5 }, icon = Icons.Rounded.Flight, tint = SkRole.ICON_SHARE, opens = true)
+            }
+            if (key == "import") SkMenu(expanded = menu, onDismiss = { menu = false }) {
+                SkMenuItem(stringResource(R.string.import_from_camera), { menu = false; actions.camera() }, icon = Icons.Rounded.ImageSearch, tint = SkRole.ICON_VIEW)
+                SkMenuItem(stringResource(R.string.import_from_directory), { menu = false; actions.directory() }, icon = Icons.Rounded.FolderOpen, tint = SkRole.ICON_SHARE, opens = true)
+            }
+        }
+        if (about >= 0) pills.getOrNull(about)?.let { pill ->
+            val note = when (pill.key) {
+                "gallery" -> R.string.shelf_about_gallery
+                "desk" -> R.string.shelf_about_desk
+                "views" -> R.string.shelf_about_views
+                "book" -> R.string.shelf_about_book
+                else -> R.string.shelf_about_import
+            }
+            SkDialog(onDismiss = { about = -1 }, title = stringResource(pill.label), icon = pill.icon, iconTint = SkUi.color(pill.tint),
+                buttons = { SkPill(stringResource(R.string.sk_close), onClick = { about = -1 }) }) { Text(stringResource(note)) }
         }
         // The books are looked for by what they are called.
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 12.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

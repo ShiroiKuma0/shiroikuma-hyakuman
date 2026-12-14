@@ -638,4 +638,11 @@
     <string name="grant_title">ディレクトリをもう一度許可</string>
     <string name="grant_note">「%1$s」はアプリの別のインストールで許可されたため、Android がもう一度許可を求めます。同じディレクトリを選んで許可して下さい。</string>
     <string name="grant_choose">ディレクトリを選ぶ</string>
+    <string name="shelf_about_gallery">日記の全ての写真を日毎に四角く並べて表示し、アルバムも見られます。端末にあってまだ日記に入っていない画像も、印を付けて一緒に並びます。</string>
+    <string name="shelf_about_desk">同じ写真をばらばらに混ぜて机に広げます。手に取って眺め、はじいて片付けられます。</string>
+    <string name="shelf_about_views">日記全体を見渡す別の見方です：年表、暦、年くらべ、メモの検索、写真と旅。</string>
+    <string name="shelf_about_book">新しい本を棚に置きます。名前を付けて、どの写真を入れるかを選びます。</string>
+    <string name="shelf_about_import">写真を日記に取り込みます。カメラの新しい写真を探すか、選んだディレクトリから取り込みます。写真は元の場所に残り、何もコピーされません。</string>
+    <string name="shelf_pill_views">表示</string>
+    <string name="shelf_pill_import">写真を追加</string>
 </resources>

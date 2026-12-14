@@ -644,4 +644,11 @@
     <string name="grant_title">Allow the directory again</string>
     <string name="grant_note">“%1$s” was allowed in another installation of the app, and Android asks for it once more. Choose the same directory and allow it.</string>
     <string name="grant_choose">Choose the directory</string>
+    <string name="shelf_about_gallery">Every photo of the diary as squares under their days, and the albums. Pictures that are on the phone and not in the diary yet stand among them, marked.</string>
+    <string name="shelf_about_desk">The same photos shuffled and lying loose, to be picked up, looked at and flicked away.</string>
+    <string name="shelf_about_views">Other ways to look over the whole diary: the timeline, the calendar, the years side by side, the search of the notes, and the photos with their journeys.</string>
+    <string name="shelf_about_book">Puts a new book on the shelf: you name it and choose which photos it holds.</string>
+    <string name="shelf_about_import">Takes photos into the diary: it looks for new camera photos, or takes in a directory you choose. The photos stay where they are; nothing is copied.</string>
+    <string name="shelf_pill_views">Views</string>
+    <string name="shelf_pill_import">Add photos</string>
 </resources>

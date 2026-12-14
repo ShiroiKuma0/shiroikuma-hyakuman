@@ -638,4 +638,11 @@
     <string name="grant_title">Povolit adresář znovu</string>
     <string name="grant_note">Adresář „%1$s“ byl povolen v jiné instalaci aplikace a Android se na něj ptá ještě jednou. Vyberte tentýž adresář a povolte jej.</string>
     <string name="grant_choose">Vybrat adresář</string>
+    <string name="shelf_about_gallery">Všechny fotografie deníku jako čtverce pod svými dny a také alba. Obrázky, které jsou v telefonu a v deníku ještě nejsou, stojí mezi nimi označené.</string>
+    <string name="shelf_about_desk">Tytéž fotografie zamíchané a volně rozložené: lze je brát do ruky, prohlížet a odhazovat.</string>
+    <string name="shelf_about_views">Další pohledy na celý deník: časová osa, kalendář, roky vedle sebe, hledání v poznámkách a fotografie s cestami.</string>
+    <string name="shelf_about_book">Postaví na polici novou knihu: pojmenujete ji a vyberete, které fotografie obsahuje.</string>
+    <string name="shelf_about_import">Převezme fotografie do deníku: vyhledá nové fotografie z fotoaparátu, nebo převezme adresář, který vyberete. Fotografie zůstávají tam, kde jsou; nic se nekopíruje.</string>
+    <string name="shelf_pill_views">Pohledy</string>
+    <string name="shelf_pill_import">Přidat fotografie</string>
 </resources>
