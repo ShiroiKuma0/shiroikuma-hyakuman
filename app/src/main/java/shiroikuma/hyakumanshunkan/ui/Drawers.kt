@@ -255,30 +255,41 @@ fun HeldStrip(photo: Photo, page: DiaryPage?, close: () -> Unit, onView: () -> U
     }
 }
 
-/** The strip at the foot of a book: what is done with the open page, with the diary, and the way out. */
+/**
+ * The strip at the foot of a book: what is done with the open page, with the diary, and the way out.
+ * Held and carried, a pill is put elsewhere, and the order is kept; the pills of the page keep their place while no page is open.
+ */
 @Composable
 fun BookPills(page: DiaryPage?, close: () -> Unit, onView: (Int) -> Unit, onStay: (() -> Unit)?, onGuide: () -> Unit, onOpenUi: () -> Unit, onClose: () -> Unit, onSlideshow: () -> Unit, onPdf: () -> Unit, own: Boolean) {
     val context = LocalContext.current
     val actions = rememberImportActions()
-    val share = SkUi.color(SkRole.ICON_SHARE)
-    val other = SkUi.color(SkRole.ICON_CONTACT)
-    Pills {
-        if (onStay != null) SkPill(stringResource(R.string.menu_stay), main = true, icon = Icons.Rounded.Anchor, iconTint = SkUi.color(SkRole.ICON_CALL)) { close(); onStay() }
-        SkPill(stringResource(R.string.view_timeline), main = onStay == null, opens = true, icon = Icons.Rounded.BarChart, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView(1) }
-        SkPill(stringResource(R.string.view_calendar), opens = true, icon = Icons.Rounded.CalendarMonth, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView(2) }
-        SkPill(stringResource(R.string.view_years), opens = true, icon = Icons.Rounded.ViewWeek, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView(3) }
-        if (page != null) PagePills(page, close)
-        SkPill(stringResource(R.string.gallery_title), opens = true, icon = Icons.Rounded.PhotoLibrary, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); Gallery.open("b:${Nav.bookId}", desk = false) }
-        SkPill(stringResource(R.string.desk_title), opens = true, icon = Icons.Rounded.Style, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); Gallery.open("b:${Nav.bookId}", desk = true) }
-        SkPill(stringResource(R.string.menu_slideshow), icon = Icons.Rounded.Slideshow, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onSlideshow() }
-        SkPill(stringResource(R.string.menu_pdf), opens = true, icon = Icons.Rounded.PictureAsPdf, iconTint = share) { close(); onPdf() }
-        if (own) SkPill(stringResource(R.string.menu_reading), opens = true, icon = Icons.Rounded.Tune, iconTint = other) { close(); Actions.reading = true }
-        SkPill(stringResource(R.string.import_from_camera), icon = Icons.Rounded.ImageSearch, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); actions.camera() }
-        SkPill(stringResource(R.string.import_from_directory), opens = true, icon = Icons.Rounded.FolderOpen, iconTint = share) { close(); actions.directory() }
-        SkPill(stringResource(R.string.menu_settings), opens = true, icon = Icons.Rounded.Settings, iconTint = other) { close(); onOpenUi() }
-        SkPill(stringResource(R.string.menu_guide), opens = true, icon = Icons.Rounded.Gesture, iconTint = other) { close(); onGuide() }
-        SkPill(stringResource(R.string.menu_shelf), icon = Icons.Rounded.CollectionsBookmark, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onClose() }
+    val share = SkRole.ICON_SHARE
+    val other = SkRole.ICON_CONTACT
+    val view = SkRole.ICON_VIEW
+    val pills = buildList {
+        if (onStay != null) add(BarPill("stay", Icons.Rounded.Anchor, SkRole.ICON_CALL, R.string.menu_stay, main = true) { close(); onStay() })
+        add(BarPill("timeline", Icons.Rounded.BarChart, view, R.string.view_timeline, main = onStay == null, opens = true) { close(); onView(1) })
+        add(BarPill("calendar", Icons.Rounded.CalendarMonth, view, R.string.view_calendar, opens = true) { close(); onView(2) })
+        add(BarPill("years", Icons.Rounded.ViewWeek, view, R.string.view_years, opens = true) { close(); onView(3) })
+        if (page != null) {
+            add(BarPill("share_page", Icons.Rounded.IosShare, share, R.string.menu_share_page, opens = true, enabled = !Actions.rendering) { close(); Actions.sharePage(context, page) })
+            add(BarPill("save_page", Icons.Rounded.SaveAlt, share, R.string.menu_save_page, enabled = !Actions.rendering) { close(); Actions.savePage(context, page) })
+            add(BarPill("remember", Icons.Rounded.BookmarkAdd, SkRole.ICON_CALL, R.string.menu_remember) { Actions.remember(context, page) })
+            add(BarPill("reshuffle", Icons.Rounded.Casino, SkRole.ICON_MESSAGE, R.string.menu_reshuffle) { Actions.reshuffle(page) })
+            add(BarPill("day_note", Icons.Rounded.EditNote, other, R.string.menu_day_note, opens = true) { close(); Actions.dayNote = page.key })
+        }
+        add(BarPill("gallery", Icons.Rounded.PhotoLibrary, view, R.string.gallery_title, opens = true) { close(); Gallery.open("b:${Nav.bookId}", desk = false) })
+        add(BarPill("desk", Icons.Rounded.Style, view, R.string.desk_title, opens = true) { close(); Gallery.open("b:${Nav.bookId}", desk = true) })
+        add(BarPill("slideshow", Icons.Rounded.Slideshow, view, R.string.menu_slideshow) { close(); onSlideshow() })
+        add(BarPill("pdf", Icons.Rounded.PictureAsPdf, share, R.string.menu_pdf, opens = true) { close(); onPdf() })
+        if (own) add(BarPill("reading", Icons.Rounded.Tune, other, R.string.menu_reading, opens = true) { close(); Actions.reading = true })
+        add(BarPill("camera", Icons.Rounded.ImageSearch, view, R.string.import_from_camera) { close(); actions.camera() })
+        add(BarPill("directory", Icons.Rounded.FolderOpen, share, R.string.import_from_directory, opens = true) { close(); actions.directory() })
+        add(BarPill("settings", Icons.Rounded.Settings, other, R.string.menu_settings, opens = true) { close(); onOpenUi() })
+        add(BarPill("guide", Icons.Rounded.Gesture, other, R.string.menu_guide, opens = true) { close(); onGuide() })
+        add(BarPill("shelf", Icons.Rounded.CollectionsBookmark, view, R.string.menu_shelf) { close(); onClose() })
     }
+    ShelfBar(pills, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), saveKey = BOOK_BAR, centered = true, onHold = {})
 }
 
 /** The strip at the foot of the viewer: what is done with the photo. */

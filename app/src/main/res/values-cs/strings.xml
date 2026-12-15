@@ -640,6 +640,12 @@
     <string name="grant_choose">Vybrat adresář</string>
     <string name="shelf_about_gallery">Všechny fotografie deníku jako čtverce pod svými dny a také alba. Obrázky, které jsou v telefonu a v deníku ještě nejsou, stojí mezi nimi označené.</string>
     <string name="shelf_about_desk">Tytéž fotografie zamíchané a volně rozložené: lze je brát do ruky, prohlížet a odhazovat.</string>
+    <string name="gallery_about_soji">Předá tento adresář do 白い熊 写真掃除, kde lze probrat, co nestojí za uchování. Odtud se do deníku nic nevrací.</string>
+    <string name="gallery_about_shuffle">Posbírá obrázky na stole a rozloží je znovu, v novém pořadí.</string>
+    <string name="gallery_about_squares">Ze stolu zpět ke čtvercům pod jejich dny.</string>
+    <string name="gallery_about_settings">Jak se galerie zobrazuje: nadpisy, pořadí fotografií, zda jsou mezi nimi videa a skryté fotografie, a čtverce nebo celé obrázky.</string>
+    <string name="desk_settings">Zobrazení stolu</string>
+    <string name="desk_about_settings">Které obrázky leží na stole: fotografie, videa nebo obojí, a zda jsou mezi nimi skryté fotografie.</string>
     <string name="shelf_about_views">Další pohledy na celý deník: časová osa, kalendář, roky vedle sebe, hledání v poznámkách a fotografie s cestami.</string>
     <string name="shelf_about_book">Postaví na polici novou knihu: pojmenujete ji a vyberete, které fotografie obsahuje.</string>
     <string name="shelf_about_import">Převezme fotografie do deníku: vyhledá nové fotografie z fotoaparátu, nebo převezme adresář, který vyberete. Fotografie zůstávají tam, kde jsou; nic se nekopíruje.</string>

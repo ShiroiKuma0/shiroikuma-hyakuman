@@ -640,6 +640,12 @@
     <string name="grant_choose">ディレクトリを選ぶ</string>
     <string name="shelf_about_gallery">日記の全ての写真を日毎に四角く並べて表示し、アルバムも見られます。端末にあってまだ日記に入っていない画像も、印を付けて一緒に並びます。</string>
     <string name="shelf_about_desk">同じ写真をばらばらに混ぜて机に広げます。手に取って眺め、はじいて片付けられます。</string>
+    <string name="gallery_about_soji">このディレクトリを白い熊 写真掃除に渡し、残す価値の無い写真を整理します。そこから日記に戻るものは有りません。</string>
+    <string name="gallery_about_shuffle">机の上の写真を集めて、新しい順番で並べ直します。</string>
+    <string name="gallery_about_squares">机から、日付ごとの升目に戻ります。</string>
+    <string name="gallery_about_settings">写真一覧の表示を設定します。見出し、写真の並び順、動画や隠した写真を含めるか、升目に切り取るか全体を見せるか。</string>
+    <string name="desk_settings">机の表示</string>
+    <string name="desk_about_settings">机に並べる写真を設定します。写真、動画、またはその両方か、隠した写真を含めるか。</string>
     <string name="shelf_about_views">日記全体を見渡す別の見方です：年表、暦、年くらべ、メモの検索、写真と旅。</string>
     <string name="shelf_about_book">新しい本を棚に置きます。名前を付けて、どの写真を入れるかを選びます。</string>
     <string name="shelf_about_import">写真を日記に取り込みます。カメラの新しい写真を探すか、選んだディレクトリから取り込みます。写真は元の場所に残り、何もコピーされません。</string>

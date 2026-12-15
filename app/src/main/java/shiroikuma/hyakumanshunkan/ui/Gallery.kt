@@ -259,6 +259,8 @@ fun GalleryScreen(onBack: () -> Unit) {
     val deepAlbums = AppState.string(Sources.DEEP_ALBUMS)
     val shallow = AppState.string(Sources.SHALLOW)
     var setting by remember { mutableStateOf(false) }
+    // The icon at the head whose hold asks what it does: its name, its icon and what it says.
+    var about by remember { mutableStateOf<Triple<Int, androidx.compose.ui.graphics.vector.ImageVector, Int>?>(null) }
     // 白い熊 写真掃除 is there to be handed a directory.
     val soji = remember { Soji.installed(context) }
     val today = remember { java.time.LocalDate.now().toEpochDay() }
@@ -411,24 +413,21 @@ fun GalleryScreen(onBack: () -> Unit) {
             if (!listing) {
                 // The same photos as squares or on the desk; the desk begins empty.
                 // An album or a directory outside the diary is one directory, which 白い熊 写真掃除 cleans.
-                if (soji && source != null && Soji.offered(source)) Icon(Icons.Rounded.CleaningServices, stringResource(R.string.soji_clean), tint = SkUi.color(SkRole.ICON_BUTTON),
-                    modifier = Modifier.skIconFrame().clip(CircleShape).clickable { Soji.open(context, source) }.padding(10.dp).size(24.dp))
-                if (desk) Icon(Icons.Rounded.Shuffle, stringResource(R.string.desk_shuffle), tint = SkUi.color(SkRole.ICON_BUTTON),
-                    modifier = Modifier.skIconFrame().clip(CircleShape).clickable { DeskState.shuffle() }.padding(10.dp).size(24.dp))
-                Icon(if (desk) Icons.Rounded.GridView else Icons.Rounded.Style, stringResource(if (desk) R.string.gallery_squares else R.string.desk_title), tint = SkUi.color(SkRole.ICON_BUTTON),
-                    modifier = Modifier.skIconFrame().clip(CircleShape).clickable { if (!desk) DeskState.shuffle(); Gallery.desk = !desk }.padding(10.dp).size(24.dp))
+                if (soji && source != null && Soji.offered(source)) HeadIcon(Icons.Rounded.CleaningServices, R.string.soji_clean, { about = Triple(R.string.soji_clean, Icons.Rounded.CleaningServices, R.string.gallery_about_soji) }) { Soji.open(context, source) }
+                if (desk) HeadIcon(Icons.Rounded.Shuffle, R.string.desk_shuffle, { about = Triple(R.string.desk_shuffle, Icons.Rounded.Shuffle, R.string.gallery_about_shuffle) }) { DeskState.shuffle() }
+                if (desk) HeadIcon(Icons.Rounded.GridView, R.string.gallery_squares, { about = Triple(R.string.gallery_squares, Icons.Rounded.GridView, R.string.gallery_about_squares) }) { Gallery.desk = false }
+                else HeadIcon(Icons.Rounded.Style, R.string.desk_title, { about = Triple(R.string.desk_title, Icons.Rounded.Style, R.string.shelf_about_desk) }) { DeskState.shuffle(); Gallery.desk = true }
             }
-            Icon(Icons.Rounded.Tune, stringResource(R.string.gallery_settings), tint = SkUi.color(SkRole.ICON_BUTTON),
-                modifier = Modifier.skIconFrame().clip(CircleShape).clickable { setting = true }.padding(10.dp).size(24.dp))
+            if (desk) HeadIcon(Icons.Rounded.Tune, R.string.desk_settings, { about = Triple(R.string.desk_settings, Icons.Rounded.Tune, R.string.desk_about_settings) }) { setting = true }
+            else HeadIcon(Icons.Rounded.Tune, R.string.gallery_settings, { about = Triple(R.string.gallery_settings, Icons.Rounded.Tune, R.string.gallery_about_settings) }) { setting = true }
         }
         // The two that belong to the screen — every photo, the albums — stand first, as round buttons, and stay; after a line come
         // the pills of the sources that were given one, pushed to the side where they are many.
         Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 8.dp, end = 0.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Each with its icon and its name; the one that is open has the thick frame.
             @Composable
-            fun Round(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, tint: SkRole, on: Boolean, onClick: () -> Unit) = Icon(
-                icon, stringResource(label), tint = SkUi.color(tint),
-                modifier = Modifier.padding(3.dp).skPillFrame(on, SkUi.color(SkRole.PILL_FRAME), CircleShape).clip(CircleShape).clickable(onClick = onClick).padding(10.dp).size(24.dp),
-            )
+            fun Round(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, tint: SkRole, on: Boolean, onClick: () -> Unit) =
+                SkPill(stringResource(label), Modifier.padding(end = 6.dp), main = on, icon = icon, iconTint = SkUi.color(tint), onClick = onClick)
             Round(Icons.Rounded.PhotoLibrary, R.string.gallery_all, SkRole.ICON_VIEW, page == 0 && source == null) { Gallery.page = 0; Gallery.source = null; Gallery.picked = emptySet() }
             Round(Icons.Rounded.PhotoAlbum, R.string.gallery_albums, SkRole.ICON_SHARE, page == 1 && source == null) { Gallery.page = 1; Gallery.source = null; Gallery.picked = emptySet() }
             Round(Icons.Rounded.Folder, R.string.gallery_directories, SkRole.ICON_SHARE, page == 2 && source == null) { Gallery.page = 2; Gallery.source = null; Gallery.picked = emptySet() }
@@ -559,7 +558,11 @@ fun GalleryScreen(onBack: () -> Unit) {
             }
         }
     }
-    if (setting) GallerySettings { setting = false }
+    about?.let { (title, icon, note) ->
+        SkDialog(onDismiss = { about = null }, title = stringResource(title), icon = icon, iconTint = SkUi.color(SkRole.ICON_BUTTON),
+            buttons = { SkPill(stringResource(R.string.sk_close), onClick = { about = null }) }) { Text(stringResource(note)) }
+    }
+    if (setting) GallerySettings(desk) { setting = false }
     NamesSettings()
     renaming?.let { key ->
         var name by remember(key) { mutableStateOf(Sources.given(key)) }
@@ -662,11 +665,14 @@ fun OutsidePills(photo: Photo, close: () -> Unit) {
     }
 }
 
-/** How the gallery is set: its headings, its order, what it shows. */
+/**
+ * How the gallery is set: its headings, its order, what it shows. On the [desk] only what it shows:
+ * the desk has no headings, no order and no squares.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GallerySettings(onClose: () -> Unit) {
-    SkDialog(onDismiss = onClose, title = stringResource(R.string.gallery_settings), icon = Icons.Rounded.Tune, iconTint = SkUi.color(SkRole.ICON_CONTACT), wide = true,
+private fun GallerySettings(desk: Boolean, onClose: () -> Unit) {
+    SkDialog(onDismiss = onClose, title = stringResource(if (desk) R.string.desk_settings else R.string.gallery_settings), icon = Icons.Rounded.Tune, iconTint = SkUi.color(SkRole.ICON_CONTACT), wide = true,
         buttons = { SkPill(stringResource(R.string.sk_ok), main = true, onClick = onClose) }) {
         Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             @Composable
@@ -677,12 +683,12 @@ private fun GallerySettings(onClose: () -> Unit) {
                     options.forEach { (value, label) -> SkPill(stringResource(label), main = now == value) { AppState.set(key, value) } }
                 }
             }
-            Choice(R.string.gallery_group, Gallery.GROUP, listOf(0 to R.string.gallery_group_day, 1 to R.string.gallery_group_month, 2 to R.string.gallery_group_year, 3 to R.string.gallery_group_none))
-            Choice(R.string.set_order, Gallery.ORDER, listOf(0 to R.string.set_order_newest, 1 to R.string.set_order_oldest))
+            if (!desk) Choice(R.string.gallery_group, Gallery.GROUP, listOf(0 to R.string.gallery_group_day, 1 to R.string.gallery_group_month, 2 to R.string.gallery_group_year, 3 to R.string.gallery_group_none))
+            if (!desk) Choice(R.string.set_order, Gallery.ORDER, listOf(0 to R.string.set_order_newest, 1 to R.string.set_order_oldest))
             Choice(R.string.gallery_kind, Gallery.KIND, listOf(0 to R.string.gallery_kind_all, 1 to R.string.gallery_kind_photos, 2 to R.string.gallery_kind_videos))
-            ToggleRow(stringResource(R.string.gallery_square), AppState.bool(Gallery.SQUARE, true), level = 0, icon = Icons.Rounded.Crop) { AppState.set(Gallery.SQUARE, it) }
+            if (!desk) ToggleRow(stringResource(R.string.gallery_square), AppState.bool(Gallery.SQUARE, true), level = 0, icon = Icons.Rounded.Crop) { AppState.set(Gallery.SQUARE, it) }
             ToggleRow(stringResource(R.string.gallery_hidden), AppState.bool(Gallery.HIDDEN, true), level = 0, icon = Icons.Rounded.VisibilityOff, tint = SkRole.ICON_BLOCK) { AppState.set(Gallery.HIDDEN, it) }
-            Text(stringResource(R.string.gallery_pinch_note), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+            if (!desk) Text(stringResource(R.string.gallery_pinch_note), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
             SkPill(stringResource(R.string.names_settings), opens = true, icon = Icons.Rounded.DriveFileRenameOutline, iconTint = SkUi.color(SkRole.ICON_CONTACT)) { onClose(); Names.setting = true }
         }
     }
@@ -772,3 +778,11 @@ fun SojiPill(photo: Photo, close: () -> Unit) {
     val context = LocalContext.current
     if (remember { Soji.installed(context) }) SkPill(stringResource(R.string.soji_clean), opens = true, icon = Icons.Rounded.CleaningServices, iconTint = SkUi.color(SkRole.ICON_CALL)) { close(); Soji.open(context, photo) }
 }
+
+/** A round icon at the head of the gallery: a tap does what it is for; held, it says what that is ([onHold]). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HeadIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, onHold: () -> Unit, onClick: () -> Unit) = Icon(
+    icon, stringResource(label), tint = SkUi.color(SkRole.ICON_BUTTON),
+    modifier = Modifier.skIconFrame().clip(CircleShape).combinedClickable(onLongClick = onHold, onClick = onClick).padding(10.dp).size(24.dp),
+)

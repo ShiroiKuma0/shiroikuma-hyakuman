@@ -646,6 +646,12 @@
     <string name="grant_choose">Choose the directory</string>
     <string name="shelf_about_gallery">Every photo of the diary as squares under their days, and the albums. Pictures that are on the phone and not in the diary yet stand among them, marked.</string>
     <string name="shelf_about_desk">The same photos shuffled and lying loose, to be picked up, looked at and flicked away.</string>
+    <string name="gallery_about_soji">Hands this directory over to 白い熊 写真掃除, to sort out what is not worth keeping. Nothing comes back to the diary from there.</string>
+    <string name="gallery_about_shuffle">Gathers the pictures on the desk and lays them out again, in a new order.</string>
+    <string name="gallery_about_squares">Back from the desk to the squares, under their days.</string>
+    <string name="gallery_about_settings">How the gallery is shown: its headings, the order of the photos, whether videos and hidden photos are among them, and square or whole pictures.</string>
+    <string name="desk_settings">How the desk is shown</string>
+    <string name="desk_about_settings">Which pictures lie on the desk: photos, videos or both, and whether hidden photos are among them.</string>
     <string name="shelf_about_views">Other ways to look over the whole diary: the timeline, the calendar, the years side by side, the search of the notes, and the photos with their journeys.</string>
     <string name="shelf_about_book">Puts a new book on the shelf: you name it and choose which photos it holds.</string>
     <string name="shelf_about_import">Takes photos into the diary: it looks for new camera photos, or takes in a directory you choose. The photos stay where they are; nothing is copied.</string>
