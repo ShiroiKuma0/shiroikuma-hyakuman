@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.4+006 — 2026-12-15
+
+### 白い熊 百万瞬間
+
+- The pills of the strip at the foot of a book are carried to reorder, as the pills at the
+  head of the shelf are: hold one, and carry it elsewhere. The order is kept; the pills of an
+  open page keep their place when no page is open. The book's main pill — the rollercoaster's
+  “Stay”, otherwise “Timeline” — has a thick frame, and a pill that opens something has a ›
+  (`0.1.4+004`).
+- When a pill has been held long enough to be carried, the phone gives a short buzz — at the
+  foot of a book and at the head of the shelf alike (`0.1.4+005`).
+- The gallery's three round buttons are pills with their names: “All photos”, “Albums”,
+  “Directories” (`0.1.4+004`).
+- The icons at the top right of the gallery say what they do when held: “Clean in 白い熊
+  写真掃除”, “Shuffle”, back to the squares, “Desk” and the settings (`0.1.4+004`).
+- On the desk the settings are “How the desk is shown” and offer only what changes the desk:
+  photos, videos or both, and whether hidden photos are among them. Headings, order, square
+  pictures and the note on two fingers stay with the squares (`0.1.4+006`).
+
 ## 0.1.4+003 — 2026-12-14
 
 ### 白い熊 百万瞬間

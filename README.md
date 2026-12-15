@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.1.4+003`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
+**📥 Latest release: [`0.1.4+006`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
 
 </div>
 
@@ -68,6 +68,7 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
   finder first, else skin tones, detail and colour. The point can be set by hand.
 - **Strips instead of menus.** Swipe a page up for what can be done with it, down for the
   sixteen sticky notes; hold a photo for what can be done with the photo. The same in the viewer.
+  The pills of the strip at a book's foot are put in the order you carry them into.
 - **Remembered layouts.** Any number per page, shown small at its foot and, on a tap, exactly
   as they were seen.
 - **Notes on pages, comments on photos**, hiding a photo from the pages, pinning it to its
