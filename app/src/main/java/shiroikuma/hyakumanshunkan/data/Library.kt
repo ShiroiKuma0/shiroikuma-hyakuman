@@ -161,7 +161,11 @@ object Library {
     private const val TAGS = "CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind INTEGER NOT NULL, UNIQUE (name, kind))"
     private const val TAGGED = "CREATE TABLE tagged (tag INTEGER NOT NULL, photo INTEGER NOT NULL, face INTEGER NOT NULL, yes INTEGER NOT NULL, PRIMARY KEY (tag, photo, face)) WITHOUT ROWID"
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, DB, null, 13) {
+    // The words of the search a photo was refused by hand (“not a sheep”): a mark of [shiroikuma.hyakumanshunkan.seek.Lookup.marks]
+    // (“t18”), or “w:” and a folded word found in its name, its place or what was written to it.
+    private const val REFUSED = "CREATE TABLE refused (photo INTEGER NOT NULL, word TEXT NOT NULL, PRIMARY KEY (photo, word)) WITHOUT ROWID"
+
+    private class Helper(context: Context) : SQLiteOpenHelper(context, DB, null, 14) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE photos (id INTEGER PRIMARY KEY AUTOINCREMENT, uri TEXT NOT NULL UNIQUE, dir TEXT NOT NULL, name TEXT NOT NULL, " +
@@ -181,6 +185,7 @@ object Library {
             db.execSQL(FACEPRINTS)
             db.execSQL(TAGS)
             db.execSQL(TAGGED)
+            db.execSQL(REFUSED)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -209,6 +214,7 @@ object Library {
             if (oldVersion < 12) db.execSQL(LOOKS)
             if (oldVersion == 12) db.execSQL("ALTER TABLE looks ADD COLUMN scene BLOB")
             if (oldVersion < 13) { db.execSQL(FACEPRINTS); db.execSQL(TAGS); db.execSQL(TAGGED) }
+            if (oldVersion < 14) db.execSQL(REFUSED)
         }
     }
 
@@ -307,7 +313,7 @@ object Library {
 
     // ------------------------------------------------------------------ the backup
 
-    private val tables = listOf("photos", "seen", "notes", "books", "kept", "daynotes", "looks", "faceprints", "tags", "tagged")
+    private val tables = listOf("photos", "seen", "notes", "books", "kept", "daynotes", "looks", "faceprints", "tags", "tagged", "refused")
 
     /** The whole index as JSON, table by table, for the backup. Call off the main thread. */
     fun exportJson(context: Context): org.json.JSONObject {
@@ -467,6 +473,11 @@ object Library {
                 val photo = map[row.optLong("photo")] ?: return@forEach
                 db.execSQL("INSERT OR REPLACE INTO tagged (tag, photo, face, yes) VALUES (?, ?, ?, ?)", arrayOf<Any>(tag, photo, row.optInt("face", -1), row.optInt("yes", 1)))
             }
+            rows(json, "refused").forEach { row ->
+                val photo = map[row.optLong("photo")] ?: return@forEach
+                val word = row.optString("word")
+                if (word.isNotEmpty()) db.execSQL("INSERT OR IGNORE INTO refused (photo, word) VALUES (?, ?)", arrayOf<Any>(photo, word))
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -590,6 +601,7 @@ object Library {
         loadKept(context)
         loadDayNotes(context)
         loadTags(context)
+        loadRefused(context)
         publish(list)
         fillKeptShapes(context)
     }
@@ -958,6 +970,32 @@ object Library {
         loadTags(context)
     }
 
+    // ------------------------------------------------------------------ words refused by hand
+
+    /** The words of the search each photo was refused ([REFUSED]), by photo. Replaced as a whole on every change. */
+    var refused by mutableStateOf<Map<Long, Set<String>>>(emptyMap())
+        private set
+
+    private fun loadRefused(context: Context) {
+        val m = HashMap<Long, MutableSet<String>>()
+        db(context).rawQuery("SELECT photo, word FROM refused", null).use { c -> while (c.moveToNext()) m.getOrPut(c.getLong(0)) { HashSet() } += c.getString(1) }
+        refused = m
+    }
+
+    /** Refuses each photo its words: the search no longer finds it by them. */
+    fun refuse(context: Context, words: Map<Long, Set<String>>) {
+        if (words.isEmpty()) return
+        val db = db(context)
+        db.beginTransaction()
+        try {
+            words.forEach { (photo, set) -> set.forEach { db.execSQL("INSERT OR IGNORE INTO refused (photo, word) VALUES (?, ?)", arrayOf<Any>(photo, it)) } }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        loadRefused(context)
+    }
+
     class Point(val id: Long, val x: Float, val y: Float)
 
     /** Writes the points the app found; a point set by hand in the meantime stays. */
@@ -985,7 +1023,7 @@ object Library {
         val db = db(context)
         db.beginTransaction()
         try {
-            ids.forEach { db.delete("photos", "id = ?", arrayOf(it.toString())); db.delete("notes", "photo = ?", arrayOf(it.toString())); db.delete("looks", "photo = ?", arrayOf(it.toString())); db.delete("faceprints", "photo = ?", arrayOf(it.toString())); db.delete("tagged", "photo = ?", arrayOf(it.toString())) }
+            ids.forEach { db.delete("photos", "id = ?", arrayOf(it.toString())); db.delete("notes", "photo = ?", arrayOf(it.toString())); db.delete("looks", "photo = ?", arrayOf(it.toString())); db.delete("faceprints", "photo = ?", arrayOf(it.toString())); db.delete("tagged", "photo = ?", arrayOf(it.toString())); db.delete("refused", "photo = ?", arrayOf(it.toString())) }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

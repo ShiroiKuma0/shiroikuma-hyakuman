@@ -2,6 +2,8 @@ package shiroikuma.hyakumanshunkan.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import shiroikuma.hyakumanshunkan.sk.skIconFrame
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +51,7 @@ import shiroikuma.hyakumanshunkan.sk.SkUi
 import shiroikuma.hyakumanshunkan.sk.noteSp
 
 /** The faces of a photo, each cut out of [picture] with some room around it. */
-private fun faceCuts(picture: Bitmap, faces: List<FacePrint>): List<Bitmap?> = faces.map { f ->
+internal fun faceCuts(picture: Bitmap, faces: List<FacePrint>): List<Bitmap?> = faces.map { f ->
     runCatching {
         val w = (f.x1 - f.x0) * picture.width
         val h = (f.y1 - f.y0) * picture.height
@@ -140,16 +142,16 @@ fun TagDialog(id: Long, onClose: () -> Unit) {
 
 /**
  * Under the search field while it is touched and nothing is typed: the names and tags taught to
- * the search, with how many photos carry each, and the latest searches. One touch searches.
+ * the search, with how many photos carry each, and the latest searches — one touch searches —
+ * the way to everything that can be searched ([SeekWords]), and a ✕ that closes the strip.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SeekSuggestions(onPick: (String) -> Unit) {
+fun SeekSuggestions(onAll: () -> Unit, onClose: () -> Unit, onPick: (String) -> Unit) {
     val tagged = Library.tagged
     val counts = remember(tagged) { tagged.filter { it.yes }.groupBy { it.tag }.mapValues { (_, l) -> l.map { it.photo }.distinct().size } }
     val tags = Library.tags.filter { (counts[it.id] ?: 0) > 0 }.sortedByDescending { counts[it.id] ?: 0 }
     val recent = SeekShelf.recent()
-    if (tags.isEmpty() && recent.isEmpty()) return
     Column(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 12.dp, end = 8.dp, bottom = 8.dp)) {
         if (tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             tags.take(30).forEach { tag ->
@@ -161,6 +163,13 @@ fun SeekSuggestions(onPick: (String) -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 recent.forEach { q -> SkPill(q, icon = Icons.Rounded.History, iconTint = SkUi.color(SkRole.ICON_VIEW)) { onPick(q) } }
             }
+        }
+        // The way to everything, and at the right the ✕ that closes the strip.
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SkPill(stringResource(R.string.seek_all_open), main = true, opens = true, onClick = onAll)
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            androidx.compose.material3.Icon(Icons.Rounded.Close, stringResource(R.string.sk_close), tint = SkUi.color(SkRole.ICON_BUTTON),
+                modifier = Modifier.padding(start = 8.dp).skIconFrame().clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = onClose).padding(10.dp).size(24.dp))
         }
     }
 }

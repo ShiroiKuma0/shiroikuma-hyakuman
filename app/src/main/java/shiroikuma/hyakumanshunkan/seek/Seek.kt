@@ -192,20 +192,113 @@ object Seek {
     }
 
     /** The words of each photo, by its number, with what they were made of: made anew when that changed. */
-    private class Words(val stamp: String, val words: Set<String>)
+    private class Words(val stamp: String, val words: Set<String>, val marks: Set<String>, val places: List<String>)
     private val words = ConcurrentHashMap<Long, Words>()
 
-    private fun wordsOf(context: Context, photo: Photo): Set<String> {
+    private fun wordsOf(context: Context, photo: Photo): Set<String> = wordsFor(context, photo).words
+
+    private fun wordsFor(context: Context, photo: Photo): Words {
         val look = looks[photo.id]
         val names = named[photo.id].orEmpty()
-        val stamp = "${photo.name}\u0000${photo.comment}\u0000${photo.taken}\u0000${photo.lat}\u0000${photo.lon}\u0000${photo.offset}\u0000${look?.hashCode()}\u0000$names"
-        words[photo.id]?.let { if (it.stamp == stamp) return it.words }
+        val refusedAll = Library.refused
+        val stamp = "${photo.name}\u0000${photo.comment}\u0000${photo.taken}\u0000${photo.lat}\u0000${photo.lon}\u0000${photo.offset}\u0000${look?.hashCode()}\u0000$names\u0000${System.identityHashCode(refusedAll)}"
+        words[photo.id]?.let { if (it.stamp == stamp) return it }
+        val facts = factsOf(context, photo)
+        val refused = refused(photo, facts)
+        val marks = Lookup.marks(facts) - refused
+        return Words(stamp, Lookup.of(facts, marks, refused, ::countryNames), marks, facts.where?.place.orEmpty()).also { words[photo.id] = it }
+    }
+
+    /** What is known of [photo] that the search finds it by. */
+    private fun factsOf(context: Context, photo: Photo): Facts {
+        val look = looks[photo.id]
+        val names = named[photo.id].orEmpty()
         val where = if (!photo.lat.isNaN() && !photo.lon.isNaN() && !(photo.lat == 0.0 && photo.lon == 0.0)) atlas(context)?.at(photo.lat, photo.lon) else null
         val sun = if (where != null || (!photo.lat.isNaN() && !photo.lon.isNaN() && !(photo.lat == 0.0 && photo.lon == 0.0)))
             Sun.at(Sun.utcOf(photo.taken, photo.offset.takeIf { it != Photo.NO_OFFSET }, photo.lon), photo.lat, photo.lon) else null
-        val made = Lookup.of(Facts(photo.name, photo.comment, photo.taken, look?.things ?: IntArray(0), look?.colours ?: FloatArray(0), look?.faces, where, sun, names), ::countryNames)
-        words[photo.id] = Words(stamp, made)
-        return made
+        return Facts(photo.name, photo.comment, photo.taken, look?.things ?: IntArray(0), look?.colours ?: FloatArray(0), look?.faces, where, sun, names)
+    }
+
+    // The fingerprints of the photos each mark was refused by hand, by mark; made anew when the refusals change.
+    @Volatile private var refusedPrints: Map<String, List<Pair<Long, ByteArray>>> = emptyMap()
+    @Volatile private var refusedFrom: Any? = null
+
+    /**
+     * What [photo] is refused: what the hand refused it, and the marks of the finders refused a
+     * photo that looks very much like it ([Teach.REFUSED_CLOSE]).
+     */
+    private fun refused(photo: Photo, facts: Facts): Set<String> {
+        val all = Library.refused
+        if (refusedFrom !== all) {
+            val m = HashMap<String, MutableList<Pair<Long, ByteArray>>>()
+            all.forEach { (id, set) ->
+                val scene = looks[id]?.scene ?: return@forEach
+                set.forEach { if (Lookup.learnable(it)) m.getOrPut(it) { ArrayList() } += id to scene }
+            }
+            refusedPrints = m
+            refusedFrom = all
+        }
+        val own = all[photo.id].orEmpty()
+        val prints = refusedPrints
+        if (prints.isEmpty()) return own
+        val scene = looks[photo.id]?.scene ?: return own
+        val learned = Lookup.marks(facts).filter { mark ->
+            mark !in own && prints[mark]?.any { (id, p) -> id != photo.id && Teach.cos(scene, p) >= Teach.REFUSED_CLOSE } == true
+        }
+        return if (learned.isEmpty()) own else own + learned
+    }
+
+    /** Why [word] (one word of a query) finds [photo]: where the words it matches come from. Call off the main thread. */
+    fun why(context: Context, photo: Photo, word: String): Set<Lookup.Source> {
+        val app = context.applicationContext
+        load(app)
+        names()
+        val facts = factsOf(app, photo)
+        val marks = Lookup.marks(facts) - refused(photo, facts)
+        return Lookup.why(Lookup.fold(word), Lookup.sources(facts, marks, ::countryNames))
+    }
+
+    /** Refuses each of [photos] the query word [word]: the search no longer finds them by it, nor by its words in other languages. Call off the main thread. */
+    fun refuse(context: Context, photos: Collection<Photo>, word: String) {
+        val app = context.applicationContext
+        load(app)
+        names()
+        val q = Lookup.fold(word)
+        if (q.isEmpty()) return
+        val out = HashMap<Long, Set<String>>()
+        photos.forEach { photo ->
+            if (photo.id < 0) return@forEach
+            val facts = factsOf(app, photo)
+            val marks = Lookup.marks(facts)
+            val these = Lookup.refusals(q, Lookup.sources(facts, marks, ::countryNames), marks)
+            if (these.isNotEmpty()) out[photo.id] = these
+        }
+        Library.refuse(app, out)
+        revision++
+        Diag.work(app, "search: ${out.size} photos refused “$q”")
+    }
+
+    /**
+     * How many of [photos] carry each mark ([Lookup.marks]), for the list of what can be
+     * searched; with the names of each place, by its mark, and the names of each country in
+     * every language. Call off the main thread.
+     */
+    class Tally(val counts: Map<String, Int>, val places: Map<String, List<String>>)
+
+    fun tally(context: Context, photos: List<Photo>): Tally {
+        val app = context.applicationContext
+        load(app)
+        names()
+        val counts = HashMap<String, Int>()
+        val places = HashMap<String, List<String>>()
+        photos.forEach { photo ->
+            val w = wordsFor(app, photo)
+            w.marks.forEach { mark ->
+                counts[mark] = (counts[mark] ?: 0) + 1
+                if (mark.startsWith("P:") && mark !in places) places[mark] = w.places
+            }
+        }
+        return Tally(counts, places)
     }
 
     // The names and tags given to each photo as examples, by photo; made anew when they change.

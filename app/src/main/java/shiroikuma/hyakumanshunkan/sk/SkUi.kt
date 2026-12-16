@@ -15,7 +15,7 @@ import org.json.JSONObject
 import shiroikuma.hyakumanshunkan.R
 
 /** The sections of the UI page a role, a measure or a font is set in. */
-enum class SkGroup { FOUNDATION, TEXT, BUTTONS, SWITCHES, DIALOGS, MENUS, LISTS, BARS, TOASTS, PAGES, SHELF, VIEWER, NOTES, SECTION_ICONS }
+enum class SkGroup { FOUNDATION, TEXT, BUTTONS, SWITCHES, DIALOGS, MENUS, LISTS, BARS, TOASTS, PAGES, SHELF, VIEWER, NOTES, SEARCH, SECTION_ICONS }
 
 /**
  * The role table. The two primaries and the colours that carry a meaning are written in [Sk], once,
@@ -158,6 +158,19 @@ enum class SkRole(val key: String, val group: SkGroup, val default: Int, @String
     NOTE_14("note_14", SkGroup.NOTES, Sk.NOTE[13], R.string.sk_role_note_14),
     NOTE_15("note_15", SkGroup.NOTES, Sk.NOTE[14], R.string.sk_role_note_15),
     NOTE_16("note_16", SkGroup.NOTES, Sk.NOTE[15], R.string.sk_role_note_16),
+
+    // The search: the dot beside each colour word in “What can be searched”, the colour the word names.
+    WORD_RED("word_red", SkGroup.SEARCH, Sk.WORD_RED, R.string.sk_role_word_red),
+    WORD_ORANGE("word_orange", SkGroup.SEARCH, Sk.WORD_ORANGE, R.string.sk_role_word_orange),
+    WORD_YELLOW("word_yellow", SkGroup.SEARCH, Sk.WORD_YELLOW, R.string.sk_role_word_yellow),
+    WORD_GREEN("word_green", SkGroup.SEARCH, Sk.WORD_GREEN, R.string.sk_role_word_green),
+    WORD_TURQUOISE("word_turquoise", SkGroup.SEARCH, Sk.WORD_TURQUOISE, R.string.sk_role_word_turquoise),
+    WORD_BLUE("word_blue", SkGroup.SEARCH, Sk.WORD_BLUE, R.string.sk_role_word_blue),
+    WORD_PURPLE("word_purple", SkGroup.SEARCH, Sk.WORD_PURPLE, R.string.sk_role_word_purple),
+    WORD_PINK("word_pink", SkGroup.SEARCH, Sk.WORD_PINK, R.string.sk_role_word_pink),
+    WORD_GREY("word_grey", SkGroup.SEARCH, Sk.WORD_GREY, R.string.sk_role_word_grey),
+    WORD_DARK("word_dark", SkGroup.SEARCH, Sk.WORD_DARK, R.string.sk_role_word_dark),
+    WORD_BRIGHT("word_bright", SkGroup.SEARCH, Sk.WORD_BRIGHT, R.string.sk_role_word_bright),
     NOTE_TEXT("note_text", SkGroup.NOTES, Sk.BLACK, R.string.sk_role_note_text),
 
     // Section icons: what kind of thing a section of the page is
@@ -243,6 +256,18 @@ object Sk {
         0xFFA0622D.toInt(), 0xFFFFAB91.toInt(), 0xFFB71C1C.toInt(), 0xFFA5D6A7.toInt(), 0xFFD7B98E.toInt(), 0xFF8C8C00.toInt(), 0xFF5A5A5A.toInt(), 0xFFFFF3C4.toInt(),
     )
     const val WHITE = 0xFFFFFFFF.toInt()
+    // The colours the search's colour words name, as a dot beside each word in “What can be searched”.
+    const val WORD_RED = 0xFFFF2020.toInt()
+    const val WORD_ORANGE = 0xFFFF8C00.toInt()
+    const val WORD_YELLOW = 0xFFFFE600.toInt()
+    const val WORD_GREEN = 0xFF00AA50.toInt()
+    const val WORD_TURQUOISE = 0xFF00C8C8.toInt()
+    const val WORD_BLUE = 0xFF0064FF.toInt()
+    const val WORD_PURPLE = 0xFF963CC8.toInt()
+    const val WORD_PINK = 0xFFFF78B4.toInt()
+    const val WORD_GREY = 0xFF969696.toInt()
+    const val WORD_DARK = 0xFF3A3A3A.toInt()
+    const val WORD_BRIGHT = 0xFFFFFFFF.toInt()
     const val WALL = 0xFFF6F4F0.toInt()
     const val WALL_SEAM = 0xFFDDD9D1.toInt()
     const val WOOD = 0xFFB8894D.toInt()

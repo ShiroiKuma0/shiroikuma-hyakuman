@@ -535,6 +535,13 @@ fun GalleryScreen(onBack: () -> Unit) {
                 if (ours.isNotEmpty()) SkPill(stringResource(R.string.tag_title), opens = true, icon = Icons.Rounded.Sell, iconTint = SkUi.color(SkRole.ICON_CALL)) {
                     if (ours.size == 1) Actions.tagging = ours[0] else Actions.taggingMany = ours
                 }
+                // While a search is shown: the marked photos are not what one of its words says.
+                if (Gallery.query.isNotBlank() && ours.isNotEmpty()) queryWords(Gallery.query).forEach { w ->
+                    val said = stringResource(R.string.seek_refused, ours.size, w)
+                    SkPill(stringResource(R.string.seek_not, w), destructive = true, icon = Icons.Rounded.Close, iconTint = SkUi.color(SkRole.PILL_DESTRUCTIVE)) {
+                        refuseWord(context, ours.mapNotNull { Library.photo(it) }, w, said); Gallery.picked = emptySet()
+                    }
+                }
                 if (one != null) SkPill(stringResource(R.string.file_rename), opens = true, icon = Icons.Rounded.DriveFileRenameOutline, iconTint = other) { FileOps.start(FileOps.RENAME, picked) }
                 SkPill(stringResource(R.string.file_move), opens = true, icon = Icons.AutoMirrored.Rounded.DriveFileMove, iconTint = other) { FileOps.start(FileOps.MOVE, picked) }
                 TargetPills({ picked })

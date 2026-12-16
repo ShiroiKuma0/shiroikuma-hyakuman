@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.FileCopy
@@ -305,6 +306,13 @@ fun PhotoPills(photo: Photo, close: () -> Unit, onView: (() -> Unit)? = null) {
         SkPill(stringResource(R.string.menu_rotate), icon = Icons.AutoMirrored.Rounded.RotateRight, iconTint = other) { Actions.turn(context, photo.id) }
         SkPill(stringResource(R.string.menu_info), opens = true, icon = Icons.Rounded.Info, iconTint = other) { close(); Actions.info = photo.id }
         SkPill(stringResource(R.string.tag_title), opens = true, icon = Icons.Rounded.Sell, iconTint = SkUi.color(SkRole.ICON_CALL)) { close(); Actions.tagging = photo.id }
+        // Opened from a search in the gallery: the photo is not what one of its words says.
+        if (Nav.view == 6 && Gallery.query.isNotBlank() && photo.id > 0) queryWords(Gallery.query).forEach { w ->
+            val said = stringResource(R.string.seek_refused, 1, w)
+            SkPill(stringResource(R.string.seek_not, w), destructive = true, icon = Icons.Rounded.Close, iconTint = SkUi.color(SkRole.PILL_DESTRUCTIVE)) {
+                refuseWord(context, listOf(photo), w, said); close()
+            }
+        }
         SkPill(stringResource(R.string.menu_cover), icon = Icons.Rounded.AutoStories, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); Actions.setCover(context, photo.id) }
         SkPill(stringResource(R.string.menu_focus), opens = true, icon = Icons.Rounded.CenterFocusStrong, iconTint = other) { close(); Actions.focus = photo.id }
         SkPill(stringResource(if (photo.hidden) R.string.menu_unhide else R.string.menu_hide), icon = if (photo.hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, iconTint = SkUi.color(SkRole.ICON_BLOCK)) { Actions.setHidden(context, photo.id, !photo.hidden) }

@@ -180,6 +180,7 @@ fun SkUiScreen(onBack: () -> Unit, onOpenAppSettings: (() -> Unit)?) {
         PageSection("shelf", R.string.sk_ui_sec_shelf, Icons.Rounded.CollectionsBookmark, SkRole.SEC_BASE, rows = shiroikuma.hyakumanshunkan.ui.shelfRows + skGroupRows(SkGroup.SHELF)) { shiroikuma.hyakumanshunkan.ui.ShelfBooks(); GroupSection(SkGroup.SHELF) },
         PageSection("viewer", R.string.sk_ui_sec_viewer, Icons.Rounded.Photo, SkRole.SEC_FRAME, rows = skGroupRows(SkGroup.VIEWER)) { GroupSection(SkGroup.VIEWER) },
         PageSection("notes", R.string.sk_ui_sec_notes, Icons.Rounded.Label, SkRole.SEC_WORDS, rows = skGroupRows(SkGroup.NOTES), words = listOf(R.string.sk_ui_sub_note_names, R.string.note_name_title)) { shiroikuma.hyakumanshunkan.ui.NoteNames(); GroupSection(SkGroup.NOTES) },
+        PageSection("search", R.string.sk_ui_sec_search, Icons.Rounded.Search, SkRole.SEC_WORDS, rows = skGroupRows(SkGroup.SEARCH)) { GroupSection(SkGroup.SEARCH) },
         PageSection("diagnostics", R.string.sk_ui_sec_diag, Icons.Rounded.BugReport, SkRole.SEC_WARN, rows = diagRows) { DiagSection() },
         PageSection("section_icons", R.string.sk_ui_sec_section_icons, Icons.Rounded.Category, SkRole.SEC_BASE, preview = { SectionIconsPreview() }, rows = skGroupRows(SkGroup.SECTION_ICONS)) { GroupSection(SkGroup.SECTION_ICONS) },
         PageSection("backup", R.string.sk_ui_sec_backup, Icons.Rounded.ImportExport, SkRole.SEC_REACH, rows = listOf(skRow(R.string.sk_backup_open)), words = listOf(R.string.sk_backup_intro)) { BackupSection() },

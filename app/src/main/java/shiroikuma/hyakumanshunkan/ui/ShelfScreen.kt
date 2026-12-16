@@ -243,12 +243,14 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
                     }
                     SkToast.show(keptText)
                 },
+                onCorrect = { SeekShelf.correcting = hits.mapNotNull { Library.photo(it.id) } },
             ) {
                 Gallery.query = full.trim()
                 Gallery.page = 0
                 Gallery.open(null, false)
             }
         }
+        SeekShelf.correcting?.let { found -> SeekCorrect(full, found) { SeekShelf.correcting = null } }
         SeekLine()
         // New pictures are looked for at a start and whenever the app is in front again; where there are some, a line says so and leads to them.
         val returned = Nav.returned

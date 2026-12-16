@@ -22,6 +22,9 @@ object Teach {
     /** How close a photo must be to an example to perhaps show the same (cosine of DINOv2's directions). */
     const val SCENE_SURE = 0.62f
 
+    /** How close a photo must be to one refused a word by hand to lose that word too: very close, nearly the same picture. */
+    const val REFUSED_CLOSE = 0.80f
+
     /** At most this many photos are offered as "perhaps", the closest first. */
     const val MOST = 120
 

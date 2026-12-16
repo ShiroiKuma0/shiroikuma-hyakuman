@@ -16,15 +16,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +74,9 @@ import shiroikuma.hyakumanshunkan.sk.skIconFrame
  */
 object SeekShelf {
     var within by mutableStateOf<Long?>(null)
+
+    /** The photos the search found, while they are being corrected ([SeekCorrect]). */
+    var correcting by mutableStateOf<List<shiroikuma.hyakumanshunkan.data.Photo>?>(null)
 
     /** The words the levels below were opened for: other words begin at the top again. */
     var asked = ""
@@ -121,11 +139,19 @@ object SeekShelf {
 @Composable
 fun SeekField(query: String, onChange: (String) -> Unit, hint: String = stringResource(R.string.seek_hint)) {
     var focused by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    // Back, a touch outside the field and its strip, and the ✕ close the strip and take the focus away.
+    androidx.activity.compose.BackHandler(focused) { focusManager.clearFocus() }
+    LaunchedEffect(focused) { SeekFocus.close = if (focused) ({ focusManager.clearFocus() }) else null }
+    DisposableEffect(Unit) { onDispose { SeekFocus.close = null; SeekFocus.bounds = null } }
     val parts = query.split(' ').filter { it.isNotEmpty() }
     val open = query.isNotEmpty() && !query.endsWith(' ')
     val chips = if (open) parts.dropLast(1) else parts
     val typing = if (open) parts.last() else ""
     fun join(words: List<String>, tail: String) = (words + tail).filter { it.isNotEmpty() }.joinToString(" ").let { if (tail.isEmpty() && words.isNotEmpty()) "$it " else it }
+    fun pick(picked: String) = onChange(join(chips, "").let { if (it.isBlank()) "" else it.trimEnd() + " " } + picked + " ")
+    Column(Modifier.fillMaxWidth().onGloballyPositioned { SeekFocus.bounds = it.boundsInWindow() }) {
     Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 12.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Search, null, tint = SkUi.color(SkRole.ICON_VIEW), modifier = Modifier.padding(end = 8.dp).size(22.dp))
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -135,10 +161,34 @@ fun SeekField(query: String, onChange: (String) -> Unit, hint: String = stringRe
             SkTextField(typing, { typed -> onChange(join(chips, typed)) }, Modifier.weight(1f).widthIn(min = 140.dp), singleLine = true, hint = if (chips.isEmpty()) hint else "", onFocus = { focused = it })
         }
         if (query.isNotEmpty()) Icon(Icons.Rounded.Close, stringResource(R.string.sk_ui_search_clear), tint = SkUi.color(SkRole.ICON_BUTTON),
-            modifier = Modifier.padding(start = 2.dp).skIconFrame().clip(CircleShape).clickable { onChange("") }.padding(10.dp).size(24.dp))
+            modifier = Modifier.padding(start = 2.dp).skIconFrame().clip(CircleShape).clickable { onChange(""); focusManager.clearFocus() }.padding(10.dp).size(24.dp))
+        // Nothing typed: everything that can be searched, a touch away.
+        else Icon(Icons.Outlined.Info, stringResource(R.string.seek_all_title), tint = SkUi.color(SkRole.ICON_BUTTON),
+            modifier = Modifier.padding(start = 2.dp).skIconFrame().clip(CircleShape).clickable { showAll = true }.padding(10.dp).size(24.dp))
     }
-    // Touched with nothing typed: the names and tags taught, and the latest searches.
-    if (focused && typing.isEmpty()) SeekSuggestions { picked -> onChange(join(chips, "") .let { if (it.isBlank()) "" else it.trimEnd() + " " } + picked + " ") }
+    // Touched with nothing typed: the names and tags taught, the latest searches, and the way to everything.
+    if (focused && typing.isEmpty()) SeekSuggestions(onAll = { showAll = true }, onClose = { onChange(""); focusManager.clearFocus() }) { pick(it) }
+    }
+    if (showAll) SeekWords(onPick = { showAll = false; pick(it) }, onClose = { showAll = false })
+}
+
+/** The search field that has the focus: where it and its strip lie on the screen, and how its focus is taken away. */
+object SeekFocus {
+    var bounds: Rect? = null
+    var close: (() -> Unit)? = null
+}
+
+/** Over the whole app: a touch outside the search field and its strip takes the focus from it. The touch goes on to what it touched. */
+fun Modifier.seekOutside(): Modifier = composed {
+    val origin = remember { floatArrayOf(0f, 0f) }
+    onGloballyPositioned { val p = it.positionInWindow(); origin[0] = p.x; origin[1] = p.y }.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val close = SeekFocus.close ?: return@awaitEachGesture
+            val at = Offset(down.position.x + origin[0], down.position.y + origin[1])
+            if (SeekFocus.bounds?.contains(at) != true) close()
+        }
+    }
 }
 
 /** While photos are read for the search: how far it is, with a Stop that stops that reading alone. */
@@ -157,7 +207,7 @@ fun SeekLine() {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SeekBar(root: String, year: String?, month: String?, count: Int, fresh: Int, canKeep: Boolean, onRoot: () -> Unit, onYear: () -> Unit, onKeep: () -> Unit, onShow: () -> Unit) {
+fun SeekBar(root: String, year: String?, month: String?, count: Int, fresh: Int, canKeep: Boolean, onRoot: () -> Unit, onYear: () -> Unit, onKeep: () -> Unit, onCorrect: () -> Unit, onShow: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
         FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             @Composable
@@ -178,6 +228,7 @@ fun SeekBar(root: String, year: String?, month: String?, count: Int, fresh: Int,
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (canKeep) SkPill(stringResource(R.string.seek_keep), icon = Icons.Rounded.BookmarkAdd, iconTint = SkUi.color(SkRole.ICON_CALL), onClick = onKeep)
             SkPill(stringResource(R.string.seek_show), opens = true, icon = Icons.Rounded.PhotoLibrary, iconTint = SkUi.color(SkRole.ICON_VIEW), onClick = onShow)
+            if (count > 0) SkPill(stringResource(R.string.seek_correct), main = true, opens = true, icon = Icons.Rounded.Edit, iconTint = SkUi.color(SkRole.ICON_BLOCK), onClick = onCorrect)
         }
     }
 }

@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,8 +86,9 @@ fun Modifier.skCardFrame(shape: Shape): Modifier {
 /**
  * The button of the theme: an outlined pill that hugs its label, never filled. [main] is the one
  * action its block is for (thick frame, bold); [opens] adds the › of a row that leads somewhere;
- * a [destructive] pill lends its red to frame and label.
+ * a [destructive] pill lends its red to frame and label; [onLongClick] is what holding it does.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SkPill(
     label: String,
@@ -98,6 +101,7 @@ fun SkPill(
     enabled: Boolean = true,
     fillWidth: Boolean = false,
     textSize: TextUnit = SkUi.size(SkSize.LABEL_SIZE).sp,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val ink = SkUi.color(if (destructive) SkRole.PILL_DESTRUCTIVE else SkRole.PILL_TEXT)
@@ -109,7 +113,8 @@ fun SkPill(
             .clip(shape)
             .background(SkUi.color(SkRole.PILL_GROUND))
             .skPillFrame(main, frame, shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (onLongClick == null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                else Modifier.combinedClickable(enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick))
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

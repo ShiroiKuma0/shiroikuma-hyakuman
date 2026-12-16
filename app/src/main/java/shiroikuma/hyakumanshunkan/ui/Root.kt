@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -172,7 +174,7 @@ fun Root(onOpenUi: () -> Unit) {
     LaunchedEffect(Unit) { Work.start(context); PageSound.prepare(context) }
     val offered = Nav.offered
     val viewer = Nav.viewer
-    when {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().seekOutside()) { when {
         offered != null -> ImportScreen(offered, Nav.beside?.takeIf { it.offered === offered }, onLater = { Nav.offered = null; Work.scope.launch { Indexer.exifPass(context.applicationContext) } }) { chosen -> Work.takeIn(context, offered, chosen) }
         viewer != null -> {
             BackHandler { Nav.viewer = null }
@@ -188,7 +190,7 @@ fun Root(onOpenUi: () -> Unit) {
             androidx.compose.runtime.key(Nav.bookId) { BookScreen(onOpenPhoto = { Nav.viewer = it }, onOpenUi = onOpenUi, onClose = { Nav.book = false }) }
         }
         else -> ShelfScreen(onOpenBook = { Nav.renew(); Nav.wanted = null; Nav.bookPage = null; Nav.bookId = it; Nav.book = true }, onOpenUi = onOpenUi)
-    }
+    } }
     ActionDialogs()
     FileDialogs()
 }

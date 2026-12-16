@@ -55,18 +55,20 @@ object Lookup {
     /** The words of a query: split at spaces only, so that “2025-11” stays one word, “202511”. */
     fun query(text: String): List<String> = text.split(Regex("[\\s、　]+")).map(::fold).filter { it.isNotEmpty() }
 
-    private fun cjk(word: String): Boolean = word.any { it.code >= 0x3000 }
-
-    /** Whether the query word [q] matches the photo word [w]: the same, or its beginning (four letters or more), or inside it in Japanese. */
-    fun hit(q: String, w: String): Boolean = w == q || (q.length >= 4 && w.startsWith(q)) || (cjk(q) && w.contains(q))
+    /**
+     * Whether the query word [q] matches the photo word [w]: the same, or its beginning (four
+     * letters or more), or inside it in Japanese — from two characters on, and only where [q]
+     * begins with one, so that 熊 does not find 熊本 nor 1月 find 11月.
+     */
+    fun hit(q: String, w: String): Boolean = w == q || (q.length >= 4 && w.startsWith(q)) || (q.length >= 2 && q[0].code >= 0x3000 && w.contains(q))
 
     /** Whether every word of [query] matches one of [words]. */
     fun matches(query: List<String>, words: Collection<String>): Boolean = query.all { q -> words.any { hit(q, it) } }
 
     // ---- The vocabulary: each thing with its words in English, Japanese and Czech.
 
-    /** The 80 classes of COCO, in the finder's order. */
-    val THINGS: List<List<String>> = listOf(
+    /** The 80 classes of COCO, in the finder's order: English, then Japanese, then Czech. */
+    val THING_TEXT: List<String> = listOf(
         "person people persons human man woman 人 人物 člověk lidé osoba osoby",
         "bicycle bicycles bike bikes 自転車 kolo kola jízdní",
         "car cars auto automobile 車 自動車 クルマ auto auta automobil",
@@ -147,37 +149,44 @@ object Lookup {
         "teddy bear toy ぬいぐるみ テディベア plyšák medvídek hračka",
         "hair drier dryer ドライヤー fén",
         "toothbrush 歯ブラシ kartáček",
-    ).map(::words)
-
-    private val ANIMAL = words("animal animals pet pets 動物 どうぶつ ペット zvíře zvířata zvířátko mazlíček")
-    private val FACE = words("face faces 顔 かお obličej tvář tváře")
-    private val SMILE = words("smile smiles smiling laugh laughing happy 笑顔 えがお 笑い 笑う 微笑み úsměv usměvavý smích smějící")
-    private val CLOSED = words("eyes closed blink blinking 目 閉じ 目を閉じ まばたき oči zavřené zavřenýma mrknutí")
-
-    /** The colours, each with the bins of [Colours.of]'s hues it covers. */
-    private class Colour(val bins: IntArray, val names: List<String>)
-    private val COLOURS = listOf(
-        Colour(intArrayOf(11, 0), words("red 赤 赤い あか červená červený červené rudá")),
-        Colour(intArrayOf(1), words("orange オレンジ 橙 だいだい oranžová oranžový")),
-        Colour(intArrayOf(2), words("yellow 黄 黄色 きいろ žlutá žlutý")),
-        Colour(intArrayOf(3, 4), words("green 緑 みどり グリーン zelená zelený")),
-        Colour(intArrayOf(5, 6), words("turquoise cyan teal 水色 シアン ターコイズ tyrkysová azurová")),
-        Colour(intArrayOf(7, 8), words("blue 青 青い あお ブルー modrá modrý")),
-        Colour(intArrayOf(9), words("purple violet 紫 むらさき fialová fialový")),
-        Colour(intArrayOf(10), words("pink magenta ピンク 桃色 růžová růžový")),
     )
-    // The light of the sun, by how high it stood and whether it was rising or setting.
-    private val DAYLIGHT = words("daylight daytime day 昼 昼間 日中 den denní")
-    private val GOLDEN = words("golden hour ゴールデンアワー 黄金の時間 zlatá hodinka")
-    private val SUNRISE = words("sunrise 日の出 朝日 ご来光 východ slunce")
-    private val SUNSET = words("sunset 日没 日の入り 夕日 夕焼け západ slunce")
-    private val DAWN = words("dawn twilight daybreak 夜明け 明け方 薄明 úsvit svítání rozbřesk")
-    private val DUSK = words("dusk twilight 夕暮れ 黄昏 たそがれ 夕方 soumrak stmívání")
-    private val NIGHT = words("night 夜 夜間 noc noční")
+    val THINGS: List<List<String>> = THING_TEXT.map(::words)
 
-    private val GREY = words("grey gray monochrome 灰色 グレー モノクロ šedá šedivá")
-    private val DARK = words("dark night 暗い 夜 tmavá tmavý tma noc")
-    private val BRIGHT = words("bright light 明るい světlá světlý jasná")
+    /** The classes of COCO that are animals. */
+    val ANIMALS = 14..23
+
+    /**
+     * The words of everything a photo is marked with ([marks]) but the things, the dates and the
+     * places, as they are written: English, then Japanese, then Czech.
+     */
+    val TEXT: Map<String, String> = linkedMapOf(
+        "animal" to "animal animals pet pets 動物 どうぶつ ペット zvíře zvířata zvířátko mazlíček",
+        "face" to "face faces 顔 かお obličej tvář tváře",
+        "smile" to "smile smiles smiling laugh laughing happy 笑顔 えがお 笑い 笑う 微笑み úsměv usměvavý smích smějící",
+        "closed" to "eyes closed blink blinking 目 閉じ 目を閉じ 目を閉じた まばたき oči zavřené zavřenýma mrknutí",
+        "c0" to "red 赤 赤い あか červená červený červené rudá",
+        "c1" to "orange オレンジ 橙 だいだい oranžová oranžový",
+        "c2" to "yellow 黄 黄色 きいろ žlutá žlutý",
+        "c3" to "green 緑 みどり グリーン zelená zelený",
+        "c4" to "turquoise cyan teal 水色 シアン ターコイズ tyrkysová azurová",
+        "c5" to "blue 青 青い あお ブルー modrá modrý",
+        "c6" to "purple violet 紫 むらさき fialová fialový",
+        "c7" to "pink magenta ピンク 桃色 růžová růžový",
+        "grey" to "grey gray monochrome 灰色 グレー モノクロ šedá šedivá",
+        "dark" to "dark night 暗い 夜 tmavá tmavý tma noc",
+        "bright" to "bright light 明るい světlá světlý jasná",
+        "daylight" to "daylight daytime day 昼 昼間 日中 den denní",
+        "golden" to "golden hour ゴールデンアワー 黄金の時間 zlatá hodinka",
+        "sunrise" to "sunrise 日の出 朝日 ご来光 východ slunce",
+        "sunset" to "sunset 日没 日の入り 夕日 夕焼け západ slunce",
+        "dawn" to "dawn twilight daybreak 夜明け 明け方 薄明 úsvit svítání rozbřesk",
+        "dusk" to "dusk twilight 夕暮れ 黄昏 たそがれ 夕方 soumrak stmívání",
+        "night" to "night 夜 夜間 noc noční",
+    )
+    private val WORDS: Map<String, List<String>> = TEXT.mapValues { words(it.value) }
+
+    /** The hue bins of [Colours.of] each colour (“c0” … “c7”) covers. */
+    private val COLOUR_BINS = listOf(intArrayOf(11, 0), intArrayOf(1), intArrayOf(2), intArrayOf(3, 4), intArrayOf(5, 6), intArrayOf(7, 8), intArrayOf(9), intArrayOf(10))
 
     private const val HUES_AT = 0
     private const val HUES = Colours.HUES
@@ -187,68 +196,138 @@ object Lookup {
     private val MONTHS: List<List<String>> = (0 until 12).map { m ->
         LANGUAGES.flatMap { l ->
             val s = DateFormatSymbols.getInstance(l)
-            listOf(s.months[m], s.shortMonths[m])
+            listOf(s.months[m], s.shortMonths[m], monthName(m, l))
         } + listOf("${m + 1}月") + czechMonthsGenitive[m]
     }.map { it.flatMap(::words).distinct() }
     private val WEEKDAYS: List<List<String>> = (1..7).map { d ->
         LANGUAGES.flatMap { l -> DateFormatSymbols.getInstance(l).let { listOf(it.weekdays[d], it.shortWeekdays[d]) } }.flatMap(::words).distinct()
     }
 
+    /** The name of month [m] (0–11) standing alone, in [locale]: “November”, “listopad”, “11月”. */
+    fun monthName(m: Int, locale: Locale): String =
+        java.text.SimpleDateFormat("LLLL", locale).apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { clear(); set(2001, m, 15) }.time)
+
+    /** The name of weekday [d] (1 Sunday … 7 Saturday, as [Calendar] counts) in [locale]. */
+    fun weekdayName(d: Int, locale: Locale): String = DateFormatSymbols.getInstance(locale).weekdays[d]
+
     /** “10. listopadu”: the form a Czech date takes. */
     private val czechMonthsGenitive get() = listOf("ledna", "února", "března", "dubna", "května", "června", "července", "srpna", "září", "října", "listopadu", "prosince").map { listOf(it) }
 
-    /** Every word [facts] can be found by; [countries] gives the names of a country by its code, in every language. */
-    fun of(facts: Facts, countries: (String) -> List<String>): Set<String> {
+    /**
+     * What [facts] is marked with, for the list of what can be searched: “t16” a thing of COCO,
+     * the keys of [TEXT], “m10” a month (0–11), “w6” a weekday (1–7), “y2025” a year, “C:JP” a
+     * country and “P:JP|Kyoto” a place (its first name).
+     */
+    fun marks(facts: Facts): Set<String> {
         val out = HashSet<String>()
-        // The file name, whole and in its parts; what was written to it, word by word.
-        val name = facts.name.substringBeforeLast('.')
-        out += fold(name); out += words(name)
-        out += words(facts.comment)
-        facts.names.forEach { out += fold(it); out += words(it) }
-        // When it was taken.
         val c = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = facts.taken }
-        val y = c.get(Calendar.YEAR); val m = c.get(Calendar.MONTH); val d = c.get(Calendar.DAY_OF_MONTH)
-        out += "$y"; out += "%04d%02d".format(y, m + 1); out += "%04d%02d%02d".format(y, m + 1, d)
-        out += "${y}年"; out += "${m + 1}月"; out += "${d}日"
-        out += MONTHS[m]; out += WEEKDAYS[c.get(Calendar.DAY_OF_WEEK) - 1]
+        out += "y${c.get(Calendar.YEAR)}"; out += "m${c.get(Calendar.MONTH)}"; out += "w${c.get(Calendar.DAY_OF_WEEK)}"
         // What the finder saw; every animal is an animal too.
-        facts.things.forEach { if (it in THINGS.indices) out += THINGS[it] }
-        if (facts.things.any { it in 14..23 }) out += ANIMAL
+        facts.things.forEach { if (it in THINGS.indices) out += "t$it" }
+        if (facts.things.any { it in ANIMALS }) out += "animal"
         // The faces.
         facts.faces?.let { f ->
-            if (f.seen > 0) out += FACE
-            if (f.seen > 0 && f.smile >= 0.5f) out += SMILE
-            if (f.closed > 0) out += CLOSED
+            if (f.seen > 0) out += "face"
+            if (f.seen > 0 && f.smile >= 0.5f) out += "smile"
+            if (f.closed > 0) out += "closed"
         }
         // The colours.
         val s = facts.colours
         if (s.size >= HUES_AT + HUES + LEVELS) {
             val sum = (0 until HUES).sumOf { s[HUES_AT + it].toDouble() }
-            if (sum < 0.5) out += GREY
-            else COLOURS.forEach { col -> if (col.bins.sumOf { s[HUES_AT + it].toDouble() } / sum >= 0.25) out += col.names }
+            if (sum < 0.5) out += "grey"
+            else COLOUR_BINS.forEachIndexed { k, bins -> if (bins.sumOf { s[HUES_AT + it].toDouble() } / sum >= 0.25) out += "c$k" }
             val levels = HUES_AT + HUES
-            if (s[levels] + s[levels + 1] >= 0.6f) out += DARK
-            if (s[levels + LEVELS - 1] >= 0.4f) out += BRIGHT
+            if (s[levels] + s[levels + 1] >= 0.6f) out += "dark"
+            if (s[levels + LEVELS - 1] >= 0.4f) out += "bright"
         }
         // The sun.
         facts.sun?.let { sun ->
             val e = sun.elevation
-            when {
-                e >= 6 -> out += DAYLIGHT
-                e >= 0 -> out += GOLDEN
-                e >= -6 -> out += if (sun.morning) DAWN else DUSK
-                else -> out += NIGHT
+            out += when {
+                e >= 6 -> "daylight"
+                e >= 0 -> "golden"
+                e >= -6 -> if (sun.morning) "dawn" else "dusk"
+                else -> "night"
             }
-            if (e >= -4 && e < 6) out += if (sun.morning) SUNRISE else SUNSET
+            if (e >= -4 && e < 6) out += if (sun.morning) "sunrise" else "sunset"
         }
         // Where.
         facts.where?.let { w ->
-            w.place.forEach { out += fold(it); out += words(it) }
-            w.region.forEach { out += fold(it); out += words(it) }
-            out += fold(w.country)
-            countries(w.country).forEach { out += fold(it); out += words(it) }
+            if (w.country.isNotEmpty()) out += "C:${w.country}"
+            w.place.firstOrNull()?.let { out += "P:${w.country}|$it" }
         }
-        out.remove("")
+        return out
+    }
+
+    /** Where a word of a photo comes from: what [why] tells, and what a refusal ([refusals]) takes away. */
+    enum class Source { THING, FACE, COLOUR, LIGHT, WHEN, PLACE, NAME, WRITTEN, TAUGHT }
+
+    private fun sourceOf(mark: String): Source = when {
+        mark.startsWith("t") || mark == "animal" -> Source.THING
+        mark == "face" || mark == "smile" || mark == "closed" -> Source.FACE
+        mark.startsWith("c") || mark == "grey" || mark == "dark" || mark == "bright" -> Source.COLOUR
+        else -> Source.LIGHT
+    }
+
+    /** The words of [mark], where it is one of the finder, the faces, the colours or the sun. */
+    fun markWords(mark: String): List<String> =
+        WORDS[mark] ?: if (mark.startsWith("t")) mark.substring(1).toIntOrNull()?.let { THINGS.getOrNull(it) }.orEmpty() else emptyList()
+
+    /** The marks the hand's refusals may spread from a photo to those that look very much alike: what the finders guessed. */
+    fun learnable(mark: String): Boolean = sourceOf(mark).let { it == Source.THING || it == Source.FACE }
+
+    /** Every word of [facts], by where it comes from; [marks] as [marks] gives them, less what was refused. */
+    fun sources(facts: Facts, marks: Set<String>, countries: (String) -> List<String>): Map<Source, Set<String>> {
+        val out = HashMap<Source, MutableSet<String>>()
+        fun add(source: Source, words: Collection<String>) { out.getOrPut(source) { HashSet() } += words }
+        // The file name, whole and in its parts; what was written to it, word by word; the names and tags it was given.
+        val name = facts.name.substringBeforeLast('.')
+        add(Source.NAME, listOf(fold(name)) + words(name))
+        add(Source.WRITTEN, words(facts.comment))
+        facts.names.forEach { add(Source.TAUGHT, listOf(fold(it)) + words(it)) }
+        // When it was taken.
+        val c = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = facts.taken }
+        val y = c.get(Calendar.YEAR); val m = c.get(Calendar.MONTH); val d = c.get(Calendar.DAY_OF_MONTH)
+        add(Source.WHEN, listOf("$y", "%04d%02d".format(y, m + 1), "%04d%02d%02d".format(y, m + 1, d), "${y}年", "${m + 1}月", "${d}日") + MONTHS[m] + WEEKDAYS[c.get(Calendar.DAY_OF_WEEK) - 1])
+        // What the finder saw, the faces, the colours, the sun.
+        marks.forEach { mark -> markWords(mark).takeIf { it.isNotEmpty() }?.let { add(sourceOf(mark), it) } }
+        // Where.
+        facts.where?.let { w ->
+            val place = ArrayList<String>()
+            w.place.forEach { place += fold(it); place += words(it) }
+            w.region.forEach { place += fold(it); place += words(it) }
+            place += fold(w.country)
+            countries(w.country).forEach { place += fold(it); place += words(it) }
+            add(Source.PLACE, place)
+        }
+        out.values.forEach { it.remove("") }
+        return out
+    }
+
+    /** Every word [facts] can be found by; [countries] gives the names of a country by its code, in every language; [refused] what was refused by hand. */
+    fun of(facts: Facts, marks: Set<String> = marks(facts), refused: Set<String> = emptySet(), countries: (String) -> List<String>): Set<String> {
+        val out = HashSet<String>()
+        sources(facts, marks - refused, countries).values.forEach { out += it }
+        refused.forEach { r -> if (r.startsWith("w:")) r.substring(2).let { q -> out.removeAll { hit(q, it) } } }
+        return out
+    }
+
+    /** Why [query] (one word) finds a photo of [words], by where its words come from. */
+    fun why(query: String, words: Map<Source, Set<String>>): Set<Source> =
+        words.filterValues { set -> set.any { hit(query, it) } }.keys
+
+    /**
+     * What is to be refused so that [query] (one folded word) no longer finds a photo of [words]
+     * and [marks]: the marks whose words it matches, and the word itself where it matches the
+     * name, the place, the date or what was written.
+     */
+    fun refusals(query: String, words: Map<Source, Set<String>>, marks: Set<String>): Set<String> {
+        val out = HashSet<String>()
+        marks.forEach { m -> if (markWords(m).any { hit(query, it) }) out += m }
+        val marked = setOf(Source.THING, Source.FACE, Source.COLOUR, Source.LIGHT)
+        if (words.any { (source, set) -> source !in marked && set.any { hit(query, it) } }) out += "w:$query"
         return out
     }
 }
