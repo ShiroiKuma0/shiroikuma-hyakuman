@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.1.5+000 — 2026-12-16
+
+### 白い熊 百万瞬間
+
+Move targets (`0.1.5+000`):
+
+- A move target is a directory with a label of your choosing — the directory's own name where
+  none is given. Each target is a pill that moves the marked pictures there at one touch: in
+  the bar of the gallery when pictures are marked, and in the strip at the foot of the viewer,
+  for a photo of the diary and a picture outside it alike.
+- “Add a move target ›” stands in the same bar: the system's picker chooses the directory,
+  then the label is written. “Move targets ›” in the gallery's settings lists them: change the
+  label or the directory, move a target up or down, remove it — which never touches the
+  directory itself. A target whose directory is missing is dimmed and says so.
+- A move to a target says how many files went where, in a long message. Until the next such
+  move — and after the app was closed — the head of the gallery offers “Undo the move to …”
+  and “Keep it so”. A file goes back only if it is still where it was put, unchanged in size
+  and time of change, and nothing has taken its old place; the others stay and are counted.
+  Nothing is ever overwritten, by a move or by its undo.
+- A move keeps a file's time of change.
+
+Cleaning with 白い熊 写真掃除 (`0.1.5+000`):
+
+- After every move, rename — one file or many — and undo, 百万瞬間 tells 写真掃除 where the
+  files lie now (the broadcast `shiroikuma.shashinsoji.action.MOVED`). What 写真掃除 knew of a
+  photo follows it, so that photos gone through in `DCIM/Camera` and moved to the directory of
+  their year are not offered for cleaning again (写真掃除 `0.1.2+000` and later).
+
+Fixes:
+
+- A picture deleted in the gallery disappears at once. It used to stand there again for a
+  while as “not in the diary yet”, because the system's index forgot it only later; a second
+  delete then said “Not possible for: 1” (`0.1.4+007`).
+- A file that is already gone when it is deleted counts as deleted (`0.1.4+007`).
+- A picture moved out of the camera's directories no longer shows up at its old place for a
+  while (`0.1.5+000`).
+
 ## 0.1.4+006 — 2026-12-15
 
 ### 白い熊 百万瞬間

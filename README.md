@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.1.4+006`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
+**📥 Latest release: [`0.1.5+000`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
 
 </div>
 
@@ -33,12 +33,16 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
 - **Files, at your command.** Rename, move, copy, delete and share, one picture or all that
   are marked. A photo of the diary that is renamed or moved stays the same photo, with its
   notes, journeys and remembered pages.
+- **Move targets.** Give a directory a label — “2026”, say — and it becomes a pill: marked
+  pictures go there at one touch. The last such move can be undone from the head of the
+  gallery, file by file, wherever nothing has changed since.
 - **Better names for files.** The gallery proposes `20261214_111301.jpg` — the day, the time
   and the file's own ending — from the date in a file's name or from the photo itself; what
   is ticked is renamed, the rest left alone or never proposed again.
 - **Cleaning.** A directory is handed over to
   [白い熊 写真掃除](https://github.com/ShiroiKuma0/shiroikuma-shashinsoji), which bundles shots of
-  the same scene and puts the weaker ones away.
+  the same scene and puts the weaker ones away. What it has gone through stays gone through
+  when the photos are moved on, by 百万瞬間 or otherwise.
 - **The bookshelf.** The book that holds everything, and books of your own — from a sticky
   note, from a directory, or from a range of dates. Each can be read by day, by week or without
   a period, newest or oldest first, and with its own number of photos on a page. Two fingers
