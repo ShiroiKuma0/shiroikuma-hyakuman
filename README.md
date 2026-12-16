@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.1.5+000`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
+**📥 Latest release: [`0.3.0+001`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
 
 </div>
 
@@ -22,6 +22,17 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
 
 - **Photos stay where they are.** The diary is an index of addresses; it copies nothing of its
   own accord, and nothing leaves the phone. The app has no network permission.
+- **Search by what is in the photos.** “dog Hawaiʻi sunset”, “smile 2025”, “red beach”, “犬”,
+  „pes“: every photo is read once in the background, on the phone — the things in it, faces,
+  smiles and closed eyes, colours, the place it was taken, the height of the sun — and found in
+  English, Japanese and Czech. What a search finds stands on the shelf as years, months and
+  days, each day opening the diary there; every word becomes a chip and narrows the rest. A
+  search kept as a book stays up to date and counts what came since it was last opened.
+- **Teach it.** Name a face, tag a photo — “Hanako”, “our garden” — and that is a word the
+  photo is found by. Search for it, and the photos that look alike are offered under “Perhaps
+  also”, to be answered with ✓ or ✗; every answer sharpens the next search.
+- **Open on any day.** “On a day …” opens a calendar; the diary opens at the day chosen, and
+  the day can be kept on the shelf as a book of its own.
 - **A gallery, too.** Every photo as squares under the headings of their days, made larger and
   smaller with two fingers, with a handle that runs through all of it; albums by directory;
   and directories outside the diary, looked at where they lie without entering it, each with a
@@ -112,5 +123,9 @@ The page curl is [PageCurl](https://github.com/oleksandrbalan/pagecurl) 1.5.1 by
 Balan, Apache-2.0, vendored in `app/src/main/java/eu/wewox/pagecurl` and changed there; its
 licence and those of the other parts are in `licenses/`. Finding what stands out in a photo
 follows the idea of [smartcrop.js](https://github.com/jwagner/smartcrop.js) (MIT) in code written
-anew. The page-turn sound is synthesised by a script of this project. The towns the journeys are
-named after come from [GeoNames](https://www.geonames.org) (CC BY 4.0).
+anew. The search reads photos with [YOLOX-Nano](https://github.com/Megvii-BaseDetection/YOLOX)
+(Apache-2.0), [YuNet and SFace](https://github.com/opencv/opencv_zoo) (MIT, Apache-2.0),
+[DINOv2](https://github.com/facebookresearch/dinov2) (Apache-2.0) and MediaPipe's Face Landmarker
+(Apache-2.0), run by [ONNX Runtime](https://onnxruntime.ai) (MIT) — all on the phone; the
+network permissions MediaPipe asks for are taken out. The page-turn sound is synthesised by a script of this project. The towns the journeys are
+named after come from [GeoNames](https://www.geonames.org) (CC BY 4.0), and so do the places the search finds photos by.

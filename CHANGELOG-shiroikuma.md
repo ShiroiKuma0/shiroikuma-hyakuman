@@ -1,5 +1,92 @@
 # Changelog
 
+## 0.3.0+001 — 2026-12-16
+
+### 白い熊 百万瞬間
+
+The search of the photos (`0.2.0+000`):
+
+- The gallery has a search field: “dog, Hawaiʻi, red, smile …”. A photo is found by the
+  things in it (the 80 kinds of COCO — people, animals, cars, food …), its colours (eight
+  colours and grey, dark, bright), its faces (a face, a smile, eyes closed), where it was taken
+  (the place, the region, the country), when (year, month, day, weekday, “2025-11”,
+  “20251103”), its file name and what was written to it. Every word can be typed in English,
+  Japanese or Czech; every word of the search must match. It searches whatever the gallery
+  shows — every photo, an album, a directory outside the diary, a book.
+- The search field on the shelf finds photos too: under it, how many photos the words find,
+  with “Show in the Gallery”, which opens the gallery with that search.
+- What the search needs is read from every photo in the background, newest first, after the
+  other passes: the window is there at once. A line says how far it is (“Search: 4210 of
+  22079 photos read so far”), with a Stop of its own that stops that reading alone until the
+  next start. What was read is written down in batches as it goes, so a stop keeps it and the
+  next start carries on; a search fills in as photos are read. A turned photo is read again.
+- What was read is kept in the index with a version of its own, and travels in Export /
+  Import: after a restore nothing needs to be read again.
+- Everything is recognised on the phone — YOLOX-Nano and YuNet run by ONNX Runtime, MediaPipe's
+  Face Landmarker for smiles and eyes (Android 9 and later), the places from GeoNames' table
+  packed into the app. Nothing leaves the phone; the network permissions MediaPipe asks for are
+  taken out. The app is now about 80 MB.
+- The search came over from 白い熊 写真掃除, which no longer has it.
+
+What a search finds stands on the shelf (`0.2.1+000`):
+
+- The shelf's search finds books by their names and photos by what is in them. The photos
+  stand on the shelf as books: one for every year of them, a year opens a shelf of its months,
+  a month a shelf of its days — and a day is a book that opens the whole diary at that day,
+  where the pages turn on as ever. Levels with few photos are skipped: up to twelve photos
+  their days stand there at once, a single year opens at its months.
+- Above them, where the shelf is (“dog › 2025 › November”, each step a way back up; Back goes
+  up too), how many photos were found, “Keep as a book” and “Show in the Gallery”.
+- Every word of a search becomes a chip once a space follows it; the next word narrows what
+  the others found, a touch on a chip takes it away. So in the gallery too.
+- “Keep as a book” puts the search on the shelf for good. A kept search holds what its words
+  find now — a photo read after it was kept is in it at once. Its cover counts the photos that
+  came since it was last opened (“· +5”), and inside it the years, months and days that hold
+  them say so too. A kept search is renamed and removed like any book; words typed while it is
+  open narrow it, and can be kept as a book of their own.
+- “On a day …” on the shelf opens a calendar: the days with photos are framed, the arrows go a
+  month or a year on, a touch on the month shows the years. “Open” opens the whole diary at the
+  day chosen; “Keep on the shelf”, at the head of the book and among the pills at its foot, puts
+  that day on the shelf as a book of its own. “On a day …” can be taken off the shelf like the
+  other books the diary puts there.
+- The search knows the light: from a photo's position and time the height of the sun is
+  reckoned on the phone, and a photo is found by “sunrise”, “sunset”, “golden hour”, “dawn”,
+  “dusk”, “daylight” and “night” — in English, Japanese and Czech (“夕日”, „západ slunce“).
+  Nothing has to be read again for it.
+
+The search is taught (`0.3.0+000`):
+
+- “Names and tags” in the strip at the foot of the viewer: every face the search found in the
+  photo is shown cut out, and is given a person's name; the whole photo is given tags (“our
+  garden”, “Grandma's kitchen”). Names and tags given before stand there to be given with one
+  touch.
+- A name or a tag is a word the search finds the photo by, on the shelf and in the Gallery —
+  in kept search books too, which hold only what was given the name or tag, never a guess.
+- Searched for in the Gallery, a name or a tag also offers, under “Perhaps also”, the photos
+  that look alike: the same face, the same kind of scene, the closest first. ✓ gives them the
+  name or tag, ✗ teaches the search that they are not; every answer sharpens the next search.
+  Faces are told apart by SFace, scenes by DINOv2, both on the phone.
+- A touch on the empty search field shows the names and tags with how many photos carry each,
+  and the latest searches; one touch searches.
+- “Names and tags” in the settings of the shelf: rename them (two of the same name become one)
+  or forget them.
+- Every photo is read once more for the search, to take the fingerprints of its faces and of
+  itself; the reading runs in the background as before.
+- Export / Import carries the fingerprints, names and tags, merged by file like the rest of the
+  index; a name stays with its face when the photo is read again.
+
+Smaller faces, quicker naming (`0.3.0+001`):
+
+- Faces far from the camera can be named too: every face from about 20 points wide (of the
+  photo read at 1024) is given a fingerprint, up to eight in a photo. Only faces from 56
+  points are read for a smile and closed eyes, and count for the word “face”.
+- “Names and tags” says “not read for the search yet” of a photo that was read by an earlier
+  version, rather than “no face”.
+- Every photo is read once more for the search, for the smaller faces.
+- “Names and tags” is a button at the head of the viewer, beside ⋮, and a pill in the
+  Gallery's bar of marked photos: one photo opens its faces and tags, several are given a tag
+  together.
+
 ## 0.1.5+000 — 2026-12-16
 
 ### 白い熊 百万瞬間
