@@ -100,6 +100,19 @@ object FileOps {
         suspendCancellableCoroutine { waiting -> MediaScannerConnection.scanFile(context, arrayOf(path), null) { _, uri -> if (waiting.isActive) waiting.resume(uri) } }
     }
 
+    /**
+     * The system's index forgets a deleted file before the gallery asks it again — at once, not
+     * when its scanner gets round to it — or the gallery would show the file as still there.
+     */
+    private suspend fun forget(context: Context, photo: Photo, file: File) {
+        runCatching {
+            val uri = Uri.parse(photo.uri)
+            if (uri.scheme == "content" && uri.authority == MediaStore.AUTHORITY) context.contentResolver.delete(uri, null, null)
+            else context.contentResolver.delete(MediaStore.Files.getContentUri("external"), MediaStore.MediaColumns.DATA + "=?", arrayOf(file.path))
+        }
+        scanned(context, file.path)
+    }
+
     /** A file of this name where none is yet: "name (2).jpg" where "name.jpg" is taken. */
     private fun free(wanted: File): File {
         if (!wanted.exists()) return wanted
@@ -115,35 +128,60 @@ object FileOps {
         to.length() == from.length()
     }.getOrElse { runCatching { to.delete() }; false }
 
+    /** One file that was moved or renamed: where it lay, where it lies, and its size and time of change there — by which it is known again. */
+    class Step(val from: String, val to: String, val bytes: Long, val modified: Long)
+
+    /**
+     * The system's index is told — and the gallery waits until it knows — that a file lies
+     * elsewhere now; a photo of the diary ([photo] with a number above zero) is given its new
+     * place in [moved]. Gives whether it was a picture outside the diary.
+     */
+    private suspend fun settle(app: Context, photo: Photo?, from: File, to: File, moved: MutableList<Library.Moved>): Boolean {
+        scanned(app, from.path)
+        val known = scanned(app, to.path)
+        Fresh.moved(Library.file(Indexer.relativeDir(from.path), from.name))
+        if (photo == null || photo.id < 0) return true
+        // Outside the camera's directories the system's address would be taken for a photo that vanished: there the file's own path is the address.
+        val address = if (known != null && "/DCIM/" in to.path) known else Uri.fromFile(to)
+        moved += Library.Moved(photo.id, address.toString(), Indexer.relativeDir(to.path), to.name)
+        return false
+    }
+
     /**
      * Does [kind] with the pictures [ids]: [name] is the new name of the one that is renamed,
      * [target] the directory the others are moved or copied to. Off the main thread; says at the
-     * end how many it was done with, and for how many it could not be done.
+     * end how many it was done with, and for how many it could not be done. A move to a fast
+     * target is called by its [label], and is remembered so that it can be undone.
      */
-    fun run(context: Context, kind: Int, ids: List<Long>, name: String = "", target: String = "") {
+    fun run(context: Context, kind: Int, ids: List<Long>, name: String = "", target: String = "", label: String? = null) {
         val app = context.applicationContext
         Work.scope.launch {
             var done = 0
             var failed = 0
             val gone = ArrayList<Long>()
             val moved = ArrayList<Library.Moved>()
+            val steps = ArrayList<Step>()
             var outside = false
             // The index is told where a photo of the diary lies now; a picture outside the diary is found again when its directory is read.
             suspend fun settled(photo: Photo, from: File, to: File) {
-                MediaScannerConnection.scanFile(app, arrayOf(from.path), null, null)
-                val known = scanned(app, to.path)
-                if (photo.id < 0) { outside = true; return }
-                // Outside the camera's directories the system's address would be taken for a photo that vanished: there the file's own path is the address.
-                val address = if (known != null && "/DCIM/" in to.path) known else Uri.fromFile(to)
-                moved += Library.Moved(photo.id, address.toString(), Indexer.relativeDir(to.path), to.name)
+                steps += Step(from.path, to.path, to.length(), to.lastModified())
+                if (settle(app, photo, from, to, moved)) outside = true
             }
+            val erased = ArrayList<String>()
             ids.forEach { id ->
                 val photo = anyPhoto(id)
-                val from = photo?.let { path(app, it) }?.let { File(it) }?.takeIf { it.isFile }
+                val where = photo?.let { path(app, it) }?.let { File(it) }
+                // A file that is already gone is deleted: the system's index and the diary are only told so.
+                if (kind == DELETE && photo != null && where != null && !where.exists()) {
+                    forget(app, photo, where); erased += Library.file(photo.dir, photo.name)
+                    if (id > 0) gone += id else outside = true
+                    done++; return@forEach
+                }
+                val from = where?.takeIf { it.isFile }
                 if (photo == null || from == null) { failed++; return@forEach }
                 val ok = runCatching {
                     when (kind) {
-                        DELETE -> from.delete().also { if (it) { MediaScannerConnection.scanFile(app, arrayOf(from.path), null, null); if (id > 0) gone += id else outside = true } }
+                        DELETE -> from.delete().also { if (it) { forget(app, photo, from); erased += Library.file(photo.dir, photo.name); if (id > 0) gone += id else outside = true } }
                         RENAME -> {
                             // The ending stays the file's own unless one was written.
                             val wanted = name.trim().replace('/', '_').let { if ('.' in it || from.extension.isEmpty()) it else it + "." + from.extension }
@@ -159,8 +197,11 @@ object FileOps {
                 }.getOrDefault(false)
                 if (ok) done++ else failed++
             }
+            if (erased.isNotEmpty()) Fresh.forget(erased)
             if (gone.isNotEmpty()) Library.remove(app, gone)
             if (moved.isNotEmpty()) Library.relocate(app, moved)
+            if (steps.isNotEmpty()) Soji.moved(app, steps)
+            if (label != null && steps.isNotEmpty()) Targets.remember(label, steps)
             // What the viewer goes through no longer holds what is gone, or lies elsewhere under another number.
             if (kind != COPY) Gallery.photos = Gallery.photos.filter { it.id !in ids || (it.id > 0 && kind != DELETE) }
             if (outside || kind == COPY) Sources.againAll()
@@ -169,8 +210,45 @@ object FileOps {
                 Gallery.picked = emptySet()
             }
             val words = SkLanguage.words(app)
-            val said = words.getString(when (kind) { DELETE -> R.string.file_deleted; RENAME -> R.string.file_renamed; MOVE -> R.string.file_moved; else -> R.string.file_copied }, done)
-            SkToast.show(if (failed > 0) said + "  " + words.getString(R.string.file_failed, failed) else said, long = failed > 0)
+            val said = if (label != null) words.getString(R.string.target_moved, label, done)
+                else words.getString(when (kind) { DELETE -> R.string.file_deleted; RENAME -> R.string.file_renamed; MOVE -> R.string.file_moved; else -> R.string.file_copied }, done)
+            SkToast.show(if (failed > 0) said + "  " + words.getString(R.string.file_failed, failed) else said, long = failed > 0 || label != null)
+        }
+    }
+
+    /**
+     * Undoes the last move to a fast target: every file goes back where it lay — but only one
+     * that is still where it was put, as it was then (size and time of change), and only where
+     * nothing has taken its old place since. What cannot go back is left and counted.
+     */
+    fun undo(context: Context) {
+        val last = Targets.last() ?: return
+        if (!allowed()) { need = true; return }
+        Targets.forgetLast()
+        val app = context.applicationContext
+        Work.scope.launch {
+            var done = 0
+            var left = 0
+            var outside = false
+            val moved = ArrayList<Library.Moved>()
+            val steps = ArrayList<Step>()
+            val byFile = Library.photos.associateBy { Library.file(it.dir, it.name) }
+            last.steps.forEach { step ->
+                val at = File(step.to)
+                val back = File(step.from)
+                val ok = at.isFile && at.length() == step.bytes && at.lastModified() == step.modified && !back.exists() && back.parentFile?.isDirectory == true &&
+                    runCatching { at.renameTo(back) || (copy(at, back) && at.delete()) }.getOrDefault(false)
+                if (!ok) { left++; return@forEach }
+                done++
+                steps += Step(at.path, back.path, back.length(), back.lastModified())
+                if (settle(app, byFile[Library.file(Indexer.relativeDir(at.path), at.name)], at, back, moved)) outside = true
+            }
+            if (moved.isNotEmpty()) Library.relocate(app, moved)
+            if (steps.isNotEmpty()) Soji.moved(app, steps)
+            if (outside) Sources.againAll()
+            val words = SkLanguage.words(app)
+            val said = words.getString(R.string.undo_done, done)
+            SkToast.show(if (left > 0) said + "  " + words.getString(R.string.undo_left, left) else said, long = left > 0)
         }
     }
 
@@ -232,6 +310,7 @@ object FileOps {
             var failed = 0
             var outside = false
             val moved = ArrayList<Library.Moved>()
+            val steps = ArrayList<Step>()
             // The last file that was shown stays in the ring while the rest is settled.
             var last = Naming(0, total)
             try {
@@ -246,7 +325,7 @@ object FileOps {
                         if (photo == null || from == null || clean.isEmpty()) { failed++; continue }
                         val ok = runCatching {
                             val to = File(from.parentFile, shiroikuma.hyakumanshunkan.diary.NameFix.free(clean, style) { File(from.parentFile, it).exists() })
-                            from.renameTo(to).also { if (it) renamed += Triple(photo, from, to) }
+                            from.renameTo(to).also { if (it) { renamed += Triple(photo, from, to); steps += Step(from.path, to.path, to.length(), to.lastModified()) } }
                         }.getOrDefault(false)
                         if (!ok) failed++
                     }
@@ -271,6 +350,7 @@ object FileOps {
                 naming = Naming(done + failed, total, last.from, last.to, last.uri, last.rotation, settling = true)
             } finally {
                 if (moved.isNotEmpty()) runCatching { Library.relocate(app, moved) }
+                if (steps.isNotEmpty()) Soji.moved(app, steps)
                 if (outside) Sources.againAll()
                 naming = Naming(total, total, last.from, last.to, last.uri, last.rotation, finished = true, renamed = done, failed = failed)
             }
@@ -310,6 +390,7 @@ fun FileDialogs() {
     LaunchedEffect(ask) { if (ask != null && (ask.kind == FileOps.MOVE || ask.kind == FileOps.COPY)) { Nav.keepPages = true; if (runCatching { picker.launch(null) }.isFailure) FileOps.ask = null } }
 
     NamingDialog()
+    TargetDialogs()
 
     if (FileOps.need) SkDialog(
         onDismiss = { FileOps.need = false }, title = stringResource(R.string.file_access), icon = Icons.Rounded.FolderOpen, iconTint = SkUi.color(SkRole.ICON_SHARE),

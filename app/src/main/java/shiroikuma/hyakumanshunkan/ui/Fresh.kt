@@ -56,6 +56,9 @@ object Fresh {
     @Volatile private var found: List<Candidate> = emptyList()
     @Volatile private var mark = 0
 
+    /** Files deleted while the app lives: a look that was already under way must not bring them back. */
+    private val erased = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /**
      * Looks through the system's index. What a start does for the camera's directories is done
      * here too: a photo that is gone leaves the diary, one that lies under a new address is
@@ -74,10 +77,23 @@ object Fresh {
                     Library.adopt(app, camera)
                 }
                 val now = all.fold(all.size) { hash, one -> 31 * hash + one.uri.hashCode() + one.name.hashCode() }
-                found = all
+                found = if (erased.isEmpty()) all else all.filter { it.file !in erased }
                 if (now != mark) { mark = now; revision++ }
             }.onFailure { Diag.index(app, "look for new pictures failed: $it") }
         }
+    }
+
+    /** These files — by [Library.file] — were deleted: they leave what was found at once, whatever the system's index still says. */
+    fun forget(files: Collection<String>) {
+        erased.addAll(files)
+        val left = found.filter { it.file !in erased }
+        if (left.size != found.size) { found = left; revision++ }
+    }
+
+    /** This file — by [Library.file] — was moved or renamed: it leaves what was found under its old name at once. */
+    fun moved(file: String) {
+        val left = found.filter { it.file != file }
+        if (left.size != found.size) { found = left; revision++ }
     }
 
     /**
@@ -97,7 +113,7 @@ object Fresh {
             val deep = Sources.deepAlbum(dir)
             all.filter { it.dir == dir || (deep && it.dir.startsWith("$dir/")) }
         }
-        return Sources.known(here.filter { it.file !in inDiary })
+        return Sources.known(here.filter { it.file !in inDiary && it.file !in erased })
     }
 
     /** Those of them that are new: not left out on the selection screen before. Never on the main thread. */

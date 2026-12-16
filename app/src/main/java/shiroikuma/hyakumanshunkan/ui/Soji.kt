@@ -25,6 +25,23 @@ object Soji {
     private const val APP = "shiroikuma.shashinsoji"
     private const val ACTION = "shiroikuma.shashinsoji.action.OPEN_DIRECTORY"
 
+    private const val MOVED = "shiroikuma.shashinsoji.action.MOVED"
+
+    /**
+     * Tells 白い熊 写真掃除 that files it may know were moved or renamed, so that what it knows of
+     * them — what was measured, what was gone through — follows them: "from" and "to", two lists
+     * of paths of the same length. Nothing comes back; without 写真掃除 nobody hears it.
+     */
+    fun moved(context: Context, steps: List<FileOps.Step>) {
+        if (steps.isEmpty() || !installed(context)) return
+        steps.chunked(500).forEach { some ->
+            val intent = Intent(MOVED).setPackage(APP)
+                .putExtra("from", some.map { it.from }.toTypedArray())
+                .putExtra("to", some.map { it.to }.toTypedArray())
+            runCatching { context.sendBroadcast(intent) }.onFailure { Diag.work(context, "move notice to 写真掃除 failed: $it") }
+        }
+    }
+
     /** A directory was handed over, and this app has not been in front since. */
     @Volatile private var sent = false
 

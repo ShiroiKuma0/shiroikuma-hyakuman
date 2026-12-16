@@ -505,11 +505,14 @@ fun GalleryScreen(onBack: () -> Unit) {
                 if (one != null) SkPill(stringResource(R.string.menu_info), opens = true, icon = Icons.Rounded.Info, iconTint = other) { Actions.info = one }
                 if (one != null) SkPill(stringResource(R.string.file_rename), opens = true, icon = Icons.Rounded.DriveFileRenameOutline, iconTint = other) { FileOps.start(FileOps.RENAME, picked) }
                 SkPill(stringResource(R.string.file_move), opens = true, icon = Icons.AutoMirrored.Rounded.DriveFileMove, iconTint = other) { FileOps.start(FileOps.MOVE, picked) }
+                TargetPills({ picked })
+                AddTargetPill()
                 SkPill(stringResource(R.string.file_copy), opens = true, icon = Icons.Rounded.FileCopy, iconTint = other) { FileOps.start(FileOps.COPY, picked) }
                 SkPill(stringResource(R.string.menu_delete), opens = true, destructive = true, icon = Icons.Rounded.DeleteForever, iconTint = SkUi.color(SkRole.ICON_DELETE)) { FileOps.start(FileOps.DELETE, picked) }
                 SkPill(stringResource(R.string.stream_unmark), icon = Icons.Rounded.Deselect, iconTint = SkUi.color(SkRole.ICON_BLOCK)) { Gallery.picked = emptySet() }
             }
         }
+        UndoMoveBox()
         NamesBox(fixes.size) { Names.open(here, fixes) }
         FreshBox(fresh, standing.ignored, standing.held, source == null, fixes) { ids -> Names.open(here, fixes, ids) }
         // Another source has its own place in its list, forgotten when it is left.
@@ -690,6 +693,7 @@ private fun GallerySettings(desk: Boolean, onClose: () -> Unit) {
             ToggleRow(stringResource(R.string.gallery_hidden), AppState.bool(Gallery.HIDDEN, true), level = 0, icon = Icons.Rounded.VisibilityOff, tint = SkRole.ICON_BLOCK) { AppState.set(Gallery.HIDDEN, it) }
             if (!desk) Text(stringResource(R.string.gallery_pinch_note), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
             SkPill(stringResource(R.string.names_settings), opens = true, icon = Icons.Rounded.DriveFileRenameOutline, iconTint = SkUi.color(SkRole.ICON_CONTACT)) { onClose(); Names.setting = true }
+            SkPill(stringResource(R.string.targets_title), opens = true, icon = Icons.AutoMirrored.Rounded.DriveFileMove, iconTint = SkUi.color(SkRole.ICON_SHARE)) { onClose(); Targets.managing = true }
         }
     }
 }

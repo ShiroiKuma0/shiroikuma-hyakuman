@@ -325,5 +325,6 @@ fun FilePills(id: Long, close: () -> Unit) {
     val other = SkUi.color(SkRole.ICON_CONTACT)
     SkPill(stringResource(R.string.file_rename), opens = true, icon = Icons.Rounded.DriveFileRenameOutline, iconTint = other) { close(); FileOps.start(FileOps.RENAME, listOf(id)) }
     SkPill(stringResource(R.string.file_move), opens = true, icon = Icons.AutoMirrored.Rounded.DriveFileMove, iconTint = other) { close(); FileOps.start(FileOps.MOVE, listOf(id)) }
+    TargetPills({ listOf(id) }, close)
     SkPill(stringResource(R.string.file_copy), opens = true, icon = Icons.Rounded.FileCopy, iconTint = other) { close(); FileOps.start(FileOps.COPY, listOf(id)) }
 }

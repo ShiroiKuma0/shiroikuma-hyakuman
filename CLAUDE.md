@@ -107,4 +107,14 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
   `0.1.4+000` on: another app to Android, with a diary of its own, filled by Export / Import.
   A backup of the former name (`shiroikuma-hyakuman_….zip`, format `shiroikuma-hyakuman-backup`)
   is still listed and restored. The keystore keeps its file name and alias.
+- **Fast move targets** (`Targets`): directories with a label, kept in the preference
+  `move_targets`; each is a pill in the gallery's marked bar and in a photo's strip that moves
+  at one touch. The last such move is kept in `last_move` — every file's old and new path, size
+  and time of change — and undone from the head of the gallery only file by file where the
+  file is still as it was and its old place is free. A move keeps the file's time of change.
+- **A photo moved by either app stays the same photo in 白い熊 写真掃除**: after every move or
+  rename (`FileOps.run`, `rename`, `undo`) 百万瞬間 sends the broadcast
+  `shiroikuma.shashinsoji.action.MOVED` to the package `shiroikuma.shashinsoji`, extras `from`
+  and `to` (two `String[]` of absolute paths); 写真掃除 lets its rows follow, and also knows a
+  moved file by its size and time of change. Tell the 写真掃除 chat before changing any of it.
 - No file written on the phone ends in `.log`.
