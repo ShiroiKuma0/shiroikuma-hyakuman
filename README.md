@@ -8,7 +8,7 @@
 
 A few of each day's photos, picked and laid out by chance — anew every time the book is opened.
 
-**📥 Latest release: [`0.3.0+001`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
+**📥 Latest release: [`0.3.2+001`](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases/latest)** — [all releases »](https://github.com/ShiroiKuma0/shiroikuma-hyakumanshunkan/releases)
 
 </div>
 
@@ -31,6 +31,11 @@ written from scratch, in Kotlin and Jetpack Compose, and is built for some twent
 - **Teach it.** Name a face, tag a photo — “Hanako”, “our garden” — and that is a word the
   photo is found by. Search for it, and the photos that look alike are offered under “Perhaps
   also”, to be answered with ✓ or ✗; every answer sharpens the next search.
+- **See every word, correct every mistake.** “Everything you can search” lists the named faces,
+  tags, colours, light, things, places and dates the search knows, each with how many photos it
+  finds; a held word shows it in all three languages. A photo found wrongly — “that is not a
+  sheep” — is refused the word with one touch, in every language and for good, and photos that
+  look nearly the same lose it too.
 - **Open on any day.** “On a day …” opens a calendar; the diary opens at the day chosen, and
   the day can be kept on the shelf as a book of its own.
 - **A gallery, too.** Every photo as squares under the headings of their days, made larger and

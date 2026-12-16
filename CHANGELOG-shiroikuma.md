@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.3.2+001 — 2026-12-17
+
+### 白い熊 百万瞬間
+
+Everything you can search (`0.3.1+000`):
+
+- With nothing typed, the search field has an (i) at its right, and the strip under it ends
+  in the pill “Everything you can search ›”. Both open “What can be searched”: every word the
+  search knows, in sections that fold, each word with how many photos it finds. A word that
+  finds nothing is dimmed, and can still be touched.
+- The sections: Faces first — the named faces cut out of a photo, round, with their names and
+  counts, and “All faces”; then Tags, Colours and light (each colour with a dot of its colour),
+  Time of day, Animals, People and faces, Vehicles, Street and bags, Sport and play, Food and
+  table, At home, Places (the countries, the most photos first, each unfolding into its towns,
+  in Japanese by their Japanese names) and When (the years with photos, the months, the
+  weekdays). A folded section shows a line of what is in it.
+- A touch puts the word into the search; a word held shows its words in English, Japanese and
+  Czech, how many photos it finds, and for an animal that “animal” finds it too, with a pill
+  that searches it.
+- A month is also found by its name standing alone (“leden”, besides “ledna”).
+- A single Japanese character finds only that whole word: 熊 no longer finds 熊本, 本 no
+  longer 日本, and 1月 no longer 11月. Two characters and more still find longer words.
+
+Correcting the search (`0.3.2+000`):
+
+- “Correct ›” beside “Keep as a book” and “Show in the Gallery” opens every photo a search
+  found in a grid. Where the search has several words, a pill chooses the wrong one; a touch
+  marks a photo with a red frame and ✕, and under each photo stands why the word found it —
+  seen by the finder, in the faces, its colours, the light of the sun, when or where it was
+  taken, in the file name, in what was written to it, a name or tag given to it. “Not
+  “sheep” (N)” refuses the marked photos the word.
+- The same correction in the Gallery's bar of marked photos while a search is shown, and in
+  the strip at the foot of the viewer opened from it: “Not “sheep””.
+- A refused photo loses the word in every language (“sheep”, 羊, ovce), also where it was found
+  in its name, place or text, and keeps it lost when the photos are read again. Refusals are
+  kept in the index and travel in Export / Import, merged by file.
+- Photos that look nearly the same as a refused one lose the same word too, where the finders
+  guessed it (things, animals, faces) — never colours, light or dates.
+- The dots of the colour words are colours of the theme, settable on the UI page under
+  “Search: colour words”.
+- The strip under the search field closes by Back and by a touch anywhere outside it; the ✕ at
+  the right of the field clears the words and closes it too.
+
+The ✕ of the strip (`0.3.2+001`):
+
+- The strip's last row has a ✕ at its right end, beside “Everything you can search ›”: it
+  closes the strip, takes the focus from the field and clears the words.
+
 ## 0.3.0+001 — 2026-12-16
 
 ### 白い熊 百万瞬間
