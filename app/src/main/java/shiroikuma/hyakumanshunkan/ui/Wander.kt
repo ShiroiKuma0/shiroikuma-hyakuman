@@ -44,6 +44,7 @@ object ShelfOff {
     const val TODAY = "today"
     const val YEARS = "years"
     const val ANY = "any"
+    const val PICK = "pick"
     const val COASTER = "coaster"
     const val KEPT = "kept"
     const val NOTES = "notes"
@@ -59,7 +60,7 @@ object ShelfOff {
     const val ORDER = "shelf_order"
 
     /** The books taken off one by one — a sticky note's, a journey's — come back; the kinds switched off stay off. */
-    fun putBack() = AppState.set(KEY, all().filter { it in setOf(TODAY, YEARS, ANY, COASTER, KEPT, NOTES, JOURNEYS) })
+    fun putBack() = AppState.set(KEY, all().filter { it in setOf(TODAY, YEARS, ANY, PICK, COASTER, KEPT, NOTES, JOURNEYS) })
 }
 
 /** The name a journey was given, by its first day counted from 1970-01-01; empty where it was given none. */
@@ -142,6 +143,7 @@ fun journeyFile(book: Book?, locale: java.util.Locale): String {
 /** Opens a book at the page of [day], counted from 1970-01-01; [photo], the one the book's cover showed, is on that page. */
 fun openAt(book: Long, day: Long?, photo: Long? = null) {
     Nav.renew()
+    Nav.picked = null
     Nav.wanted = photo
     Nav.bookPage = null
     Nav.bookDay = day

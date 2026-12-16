@@ -42,6 +42,8 @@ android {
         targetSdk = 37
         versionCode = versionCodeProperty
         versionName = fullVersionName
+        // The search's finders run in native libraries: the phone's own kind only.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -93,8 +95,11 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.onnxruntime.android)
+    implementation(libs.mediapipe.vision)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+    testImplementation(libs.onnxruntime.jvm)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 

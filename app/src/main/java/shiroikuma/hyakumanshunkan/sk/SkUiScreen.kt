@@ -500,6 +500,7 @@ private fun AboutBlock() {
         add(R.string.sk_about_author to stringResource(R.string.sk_about_author_value))
         add(R.string.sk_about_licence to stringResource(R.string.sk_about_licence_value))
         add(R.string.sk_about_places to stringResource(R.string.sk_about_places_value))
+        add(R.string.sk_about_seek to stringResource(R.string.sk_about_seek_value))
     }
     Row(Modifier.padding(start = skIndent(1), end = SK_EDGE, top = 2.dp)) {
         // Two columns: the labels as wide as the widest of them, the values behind, selectable.

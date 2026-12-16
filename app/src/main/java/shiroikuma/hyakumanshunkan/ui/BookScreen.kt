@@ -58,6 +58,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.ui.draw.clip
 import shiroikuma.hyakumanshunkan.R
 import shiroikuma.hyakumanshunkan.data.Library
 import shiroikuma.hyakumanshunkan.diary.Diary
@@ -181,6 +184,7 @@ fun BookScreen(onOpenPhoto: (Long) -> Unit, onOpenUi: () -> Unit, onClose: () ->
     val startedText = stringResource(R.string.slideshow_started)
     val ground = SkUi.color(SkRole.PAGE_GROUND)
     val context = androidx.compose.ui.platform.LocalContext.current
+    val pickLocale = appLocale()
     var drawer by remember { mutableIntStateOf(Drawer.NONE) }
     // The sticky note that taps on photos put on and take off while the strip at the head is open.
     var armed by remember { mutableStateOf<Int?>(null) }
@@ -222,7 +226,8 @@ fun BookScreen(onOpenPhoto: (Long) -> Unit, onOpenUi: () -> Unit, onClose: () ->
                 onStay = if (book.kind == shiroikuma.hyakumanshunkan.data.Book.COASTER) ({ pages?.getOrNull(shown - 1)?.let { openAt(0, Diary.dayOf(it.shots.first().taken, AppState.int(AppState.DAY_START, 0))) } }) else null,
                 onGuide = { guide = true }, onOpenUi = onOpenUi, onClose = onClose,
             onSlideshow = { playing = true; shiroikuma.hyakumanshunkan.sk.SkToast.show(startedText) },
-            onPdf = { pages?.let { Actions.pdfAsk = it to it.getOrNull(shown - 1) } }, own = Reading.offered(book))
+            onPdf = { pages?.let { Actions.pdfAsk = it to it.getOrNull(shown - 1) } }, own = Reading.offered(book),
+            onKeep = Nav.picked?.takeIf { book.id == 0L }?.let { day -> { keepDay(context, day, pickLocale) } })
         },
     ) {
     // While the slideshow runs, the first touch anywhere stops it — and still does what it would do otherwise.
@@ -323,6 +328,13 @@ fun BookScreen(onOpenPhoto: (Long) -> Unit, onOpenUi: () -> Unit, onClose: () ->
                 playing = false
             }
             HorizontalPager(state, Modifier.fillMaxSize(), key = { keyOf(it) }, beyondViewportPageCount = 1) { index -> content(index, true) }
+        }
+        // Opened at a day of one's choosing: it can stay on the shelf as a book of that day.
+        val picked = Nav.picked
+        if (picked != null && book.id == 0L) Row(Modifier.align(Alignment.TopEnd).padding(10.dp).background(ground.copy(alpha = 0.75f), androidx.compose.foundation.shape.CircleShape).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            shiroikuma.hyakumanshunkan.sk.SkPill(stringResource(R.string.book_pick_keep), main = true, icon = androidx.compose.material.icons.Icons.Rounded.BookmarkAdd, iconTint = SkUi.color(SkRole.ICON_CALL)) { keepDay(context, picked, pickLocale) }
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, stringResource(R.string.sk_close), tint = SkUi.color(SkRole.ICON_BUTTON),
+                modifier = Modifier.padding(start = 4.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { Nav.picked = null }.padding(8.dp).size(22.dp))
         }
     }
     }
@@ -640,4 +652,17 @@ fun PlayMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 
         androidx.compose.material.icons.Icons.Rounded.PlayCircle, stringResource(R.string.menu_play), tint = SkUi.color(SkRole.PAGE_PLAY),
         modifier = modifier.size(size).background(SkUi.color(SkRole.SELECT_GROUND).copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape),
     )
+}
+
+/** Keeps the day [day], to which the whole diary was opened from "On a day …", on the shelf as a book of its own. */
+private fun keepDay(context: android.content.Context, day: Long, locale: java.util.Locale) {
+    val app = context.applicationContext
+    val name = Captions.fullDate(day * Diary.DAY_MS, locale)
+    val cover = Nav.wanted
+    Nav.picked = null
+    Work.scope.launch {
+        Library.addBook(app, name, shiroikuma.hyakumanshunkan.data.Book.DATE, day.toString())
+        if (cover != null) Library.books.lastOrNull()?.let { Library.setBookCover(app, it.id, cover) }
+    }
+    shiroikuma.hyakumanshunkan.sk.SkToast.show(shiroikuma.hyakumanshunkan.sk.SkLanguage.words(app).getString(R.string.book_pick_kept))
 }

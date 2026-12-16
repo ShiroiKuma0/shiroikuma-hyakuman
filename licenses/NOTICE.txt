@@ -13,3 +13,46 @@ The page-turn sound (app/src/main/res/raw/page_turn.wav) was synthesised for thi
 Finding what stands out in a photo (app/src/main/java/shiroikuma/hyakumanshunkan/crop/Saliency.kt) follows the idea
 of smartcrop.js by Jonas Wagner (https://github.com/jwagner/smartcrop.js, MIT) in code written anew;
 none of its code is in the app.
+
+The search of the photos ("dog, Hawaiʻi, red, smile …") carries these works of others; all of
+them run on the phone, and nothing leaves it:
+
+ONNX Runtime, Microsoft Corporation — MIT License (ONNXRuntime-MIT.txt).
+  The library the finders run in (com.microsoft.onnxruntime:onnxruntime-android), taken as it is
+  published.
+
+YOLOX-Nano, Megvii Inc. — Apache License 2.0 (YOLOX-Apache-2.0.txt).
+  app/src/main/assets/yolox-nano.onnx is "yolox_nano.onnx" of the release 0.1.1rc0 of
+  Megvii-BaseDetection/YOLOX, unchanged here. It finds the things in a photo (the 80 classes of
+  COCO) that the search finds it by.
+
+YuNet, Shiqi Yu and others (OpenCV Zoo) — MIT License (YuNet-MIT.txt).
+  app/src/main/assets/yunet.onnx is "face_detection_yunet_2023mar.onnx" of opencv/opencv_zoo,
+  unchanged here. It finds the faces of the people in a photo.
+
+SFace, Yaoyao Zhong and others (OpenCV Zoo) — Apache License 2.0 (SFace-Apache-2.0.txt).
+  app/src/main/assets/sface.onnx is "face_recognition_sface_2021dec_int8.onnx" of
+  opencv/opencv_zoo, unchanged here. It makes each face a fingerprint, so that a name given to
+  one face finds the same person in other photos.
+
+DINOv2, Meta Platforms, Inc. — Apache License 2.0 (DINOv2-Apache-2.0.txt).
+  app/src/main/assets/dinov2-small-int8.onnx is "onnx/model_int8.onnx" of
+  onnx-community/dinov2-small, the model facebook/dinov2-small converted to ONNX and quantised
+  to 8 bits, unchanged here. It makes each photo a fingerprint, so that a tag given to some
+  photos finds others that look alike.
+
+MediaPipe and its Face Landmarker model, Google LLC — Apache License 2.0
+(MediaPipe-Apache-2.0.txt).
+  The library com.google.mediapipe:tasks-vision, taken as it is published, and
+  app/src/main/assets/face-landmarker.task, the model "face_landmarker" (float16) as Google
+  publishes it, unchanged here. Together they say whether the eyes of a face are closed or
+  lowered and whether it smiles. The permissions to use the network the library asks for are
+  taken out of the app.
+
+GeoNames, geonames.org — Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  app/src/main/assets/atlas.tsv.gz is drawn from the GeoNames dumps of 2026-12-15: every place
+  of 1000 people or more (cities1000), the regions (admin1CodesASCII) and the Japanese and Czech
+  names of both (alternateNamesV2). Only the names, the positions, the country and the region of
+  each are kept, by .scratch/geo/build_places.py (which writes it as places.tsv.gz); nothing is
+  added. It names where a photo was taken, for the search, from the position the photo's file
+  carries. The journeys keep their own table of towns (places.tsv, above).

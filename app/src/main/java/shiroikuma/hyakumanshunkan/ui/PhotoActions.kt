@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,6 +88,12 @@ import shiroikuma.hyakumanshunkan.sk.noteSp
 object Actions {
     /** The photo whose information and comment are shown; null while the dialog is closed. */
     var info by mutableStateOf<Long?>(null)
+
+    /** The photo whose faces are named and which is tagged ([TagDialog]). */
+    var tagging by mutableStateOf<Long?>(null)
+
+    /** The photos marked in the gallery that are given a tag together ([TagManyDialog]). */
+    var taggingMany by mutableStateOf<List<Long>>(emptyList())
 
     /** The photo whose point of sight is being set. */
     var focus by mutableStateOf<Long?>(null)
@@ -173,7 +180,14 @@ object Actions {
     /** A page is being drawn large for saving or sharing. */
     var rendering by mutableStateOf(false)
 
-    fun turn(context: Context, id: Long) { Work.scope.launch { Library.turn(context.applicationContext, id); shiroikuma.hyakumanshunkan.index.Focus.pass(context.applicationContext) } }
+    fun turn(context: Context, id: Long) {
+        Work.scope.launch {
+            Library.turn(context.applicationContext, id)
+            shiroikuma.hyakumanshunkan.seek.Seek.forget(id)
+            shiroikuma.hyakumanshunkan.index.Focus.pass(context.applicationContext)
+            shiroikuma.hyakumanshunkan.seek.Seek.pass(context.applicationContext)
+        }
+    }
     fun setHidden(context: Context, id: Long, hidden: Boolean) { Work.scope.launch { Library.setHidden(context.applicationContext, id, hidden) } }
     fun setPinned(context: Context, id: Long, pinned: Boolean) { Work.scope.launch { Library.setPinned(context.applicationContext, id, pinned) } }
 
@@ -240,12 +254,13 @@ object Actions {
 
 /** A field to write in, in the theme's field roles. */
 @Composable
-fun SkTextField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = false, hint: String = "") {
+fun SkTextField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = false, hint: String = "", onFocus: ((Boolean) -> Unit)? = null) {
     val shape = RoundedCornerShape(10.dp)
     Box(modifier.fillMaxWidth().border(SkUi.dp(SkSize.PILL_REGULAR), SkUi.color(SkRole.FIELD_FRAME), shape).padding(horizontal = 12.dp, vertical = 10.dp)) {
         if (value.isEmpty() && hint.isNotEmpty()) Text(hint, color = SkUi.color(SkRole.TEXT_NOTE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp)
         BasicTextField(
-            value, onChange, Modifier.fillMaxWidth().then(if (singleLine) Modifier else Modifier.heightIn(min = 72.dp)), singleLine = singleLine,
+            value, onChange, Modifier.fillMaxWidth().then(if (singleLine) Modifier else Modifier.heightIn(min = 72.dp))
+                .then(if (onFocus != null) Modifier.onFocusChanged { onFocus(it.isFocused) } else Modifier), singleLine = singleLine,
             textStyle = TextStyle(color = SkUi.color(SkRole.FIELD_TEXT), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp), cursorBrush = SolidColor(SkUi.color(SkRole.FIELD_CURSOR)),
         )
     }
@@ -256,6 +271,8 @@ fun SkTextField(value: String, onChange: (String) -> Unit, modifier: Modifier = 
 fun ActionDialogs() {
     val context = LocalContext.current
     val locale = appLocale()
+    Actions.tagging?.let { id -> TagDialog(id) { Actions.tagging = null } }
+    if (Actions.taggingMany.isNotEmpty()) TagManyDialog(Actions.taggingMany) { Actions.taggingMany = emptyList() }
 
     Actions.info?.let { id ->
         val photo = anyPhoto(id)

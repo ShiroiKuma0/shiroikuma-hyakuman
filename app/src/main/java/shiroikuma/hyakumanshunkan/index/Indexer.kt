@@ -175,6 +175,8 @@ object Indexer {
         // Then, at leisure: where the faces are, and what else must stay in sight.
         Focus.pass(context)
         shiroikuma.hyakumanshunkan.widget.DiaryWidget.refreshAll(context)
+        // Last, and for long: what the search finds the photos by.
+        shiroikuma.hyakumanshunkan.seek.Seek.pass(context)
     }
 
     private fun readExif(context: Context) {

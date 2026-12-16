@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.material.icons.rounded.VisibilityOff
 import shiroikuma.hyakumanshunkan.sk.skIconFrame
@@ -137,6 +138,8 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
     var undoing by remember { mutableStateOf<Int?>(null) }
     var renaming by remember { mutableStateOf<shiroikuma.hyakumanshunkan.data.Book?>(null) }
     var deleting by remember { mutableStateOf<shiroikuma.hyakumanshunkan.data.Book?>(null) }
+    // The calendar of "On a day …" is open.
+    var picking by remember { mutableStateOf(false) }
     val photos = Library.photos
     // The book that is held, by its key; how far the finger has carried it, where the finger is, and how far the shelf was scrolled when it was taken.
     var holding by remember { mutableStateOf<String?>(null) }
@@ -195,15 +198,58 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             SkDialog(onDismiss = { about = -1 }, title = stringResource(pill.label), icon = pill.icon, iconTint = SkUi.color(pill.tint),
                 buttons = { SkPill(stringResource(R.string.sk_close), onClick = { about = -1 }) }) { Text(stringResource(note)) }
         }
-        // The books are looked for by what they are called.
-        Row(Modifier.fillMaxWidth().background(SkUi.color(SkRole.BAR_TOP_GROUND)).padding(start = 12.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, tint = SkUi.color(SkRole.ICON_VIEW), modifier = Modifier.padding(end = 8.dp).size(22.dp))
-            SkTextField(query, { Nav.shelfQuery = it }, Modifier.weight(1f), singleLine = true, hint = stringResource(R.string.shelf_search_hint))
-            if (query.isNotEmpty()) Icon(Icons.Rounded.Close, stringResource(R.string.sk_ui_search_clear), tint = SkUi.color(SkRole.ICON_BUTTON),
-                modifier = Modifier.padding(start = 2.dp).skIconFrame().clip(CircleShape).clickable { Nav.shelfQuery = "" }.padding(10.dp).size(24.dp))
-        }
+        // The books are looked for by what they are called, and the photos by what is in them.
+        SeekField(query, { Nav.shelfQuery = it }, hint = stringResource(R.string.shelf_search_hint))
         // At the very first start the permission is asked for, so that the diary can fill itself.
         val context = LocalContext.current
+        // The same words find photos too — those of a kept search that is open, narrowed by what is typed. They stand on the
+        // shelf as books: years, months in a year, days in a month, each day opening the whole diary there.
+        val within = SeekShelf.within?.let { id -> Library.books.firstOrNull { it.id == id } }
+        if (SeekShelf.within != null && within == null) SeekShelf.within = null
+        val full = SeekShelf.words(query)
+        LaunchedEffect(full) { if (SeekShelf.asked != full) { SeekShelf.asked = full; SeekShelf.top() } }
+        val sought = if (full.isBlank()) 0 else shiroikuma.hyakumanshunkan.seek.Seek.revision
+        val dayStart = AppState.int(AppState.DAY_START, 0)
+        // What the words found, with the words it was found for: while another search is still being made, nothing is "not found".
+        val result by androidx.compose.runtime.produceState(Pair("", emptyList<shiroikuma.hyakumanshunkan.seek.Shelving.Hit>()), full, sought, Library.revision, dayStart) {
+            value = full to if (full.isBlank()) emptyList() else offMain {
+                shiroikuma.hyakumanshunkan.seek.Seek.find(context.applicationContext, Library.photos.filter { !it.hidden }, full).orEmpty()
+                    .map { shiroikuma.hyakumanshunkan.seek.Shelving.Hit(it.id, shiroikuma.hyakumanshunkan.diary.Diary.dayOf(it.taken, dayStart)) }
+            }
+        }
+        val hits = if (result.first == full) result.second else emptyList()
+        // A search that found something and stood for a while is among the latest searches.
+        LaunchedEffect(full, hits.isNotEmpty()) { if (full.isNotBlank() && hits.isNotEmpty()) { kotlinx.coroutines.delay(3000); SeekShelf.remember(full) } }
+        val searched = result.first == full
+        val fresh = if (within != null) SeekShelf.fresh else emptySet()
+        val seekView = remember(hits, SeekShelf.year, SeekShelf.month, fresh) { shiroikuma.hyakumanshunkan.seek.Shelving.arrange(hits, SeekShelf.year, SeekShelf.month, fresh) }
+        androidx.activity.compose.BackHandler(SeekShelf.within != null || SeekShelf.year != null || SeekShelf.month != null) { SeekShelf.back() }
+        if (full.isNotBlank() && (hits.isNotEmpty() || within != null)) {
+            val locale = appLocale()
+            val keptText = stringResource(R.string.seek_kept)
+            SeekBar(
+                root = within?.name ?: full.trim(),
+                year = seekView.year?.let { Captions.year(java.time.LocalDate.of(it, 1, 1).toEpochDay() * shiroikuma.hyakumanshunkan.diary.Diary.DAY_MS, locale) },
+                month = seekView.month?.let { m -> seekView.year?.let { Captions.monthYear(java.time.LocalDate.of(it, m, 1).toEpochDay() * shiroikuma.hyakumanshunkan.diary.Diary.DAY_MS, locale) } },
+                count = hits.size, fresh = hits.count { it.id in fresh },
+                canKeep = query.isNotBlank() && hits.isNotEmpty(),
+                onRoot = { SeekShelf.top() }, onYear = { SeekShelf.month = null },
+                onKeep = {
+                    val words = full.trim()
+                    val found = hits.map { it.id }
+                    Work.scope.launch {
+                        Library.addBook(context.applicationContext, words, shiroikuma.hyakumanshunkan.data.Book.SEARCH, words)
+                        Library.books.lastOrNull()?.let { SeekShelf.markSeen(it.id, found) }
+                    }
+                    SkToast.show(keptText)
+                },
+            ) {
+                Gallery.query = full.trim()
+                Gallery.page = 0
+                Gallery.open(null, false)
+            }
+        }
+        SeekLine()
         // New pictures are looked for at a start and whenever the app is in front again; where there are some, a line says so and leads to them.
         val returned = Nav.returned
         LaunchedEffect(returned) {
@@ -306,9 +352,9 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             // A book on the shelf: the key it is known by, the words it is found by, and its cover.
             val natural = ArrayList<Stood>()
             @Composable
-            fun stand(key: String, title: String, count: String, photo: shiroikuma.hyakumanshunkan.data.Photo?, onRename: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, onOff: (() -> Unit)? = null, onClick: () -> Unit) =
+            fun stand(key: String, title: String, count: String, photo: shiroikuma.hyakumanshunkan.data.Photo?, onRename: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, onOff: (() -> Unit)? = null, mark: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) =
                 Cover(title, count, photo, coverWidth, onRename, onDelete, onOff, menu = menuFor == key, onMenu = { menuFor = null },
-                    onHold = { if (Nav.shelfQuery.isBlank()) { takenAt = scroll.value; holding = key } else menuFor = key }, onClick = onClick)
+                    onHold = { if (full.isBlank()) { takenAt = scroll.value; holding = key } else menuFor = key }, mark = mark, onClick = onClick)
             if (Library.loaded) {
                 val all = stringResource(R.string.book_all)
                 natural += Stood("all", all) { stand("all", all, stringResource(R.string.book_count, visible), cover) { if (visible > 0) onOpenBook(0) } }
@@ -324,6 +370,10 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
                 val any = made.any
                 if (any != null && ShelfOff.ANY !in off) stringResource(R.string.book_any_day).let { title ->
                     natural += Stood(ShelfOff.ANY, title) { stand(ShelfOff.ANY, title, dated(any), made.anyPhoto, onOff = { ShelfOff.set(ShelfOff.ANY, true) }) { openAt(0, any, made.anyPhoto?.id) } }
+                }
+                // A day of one's choosing: a calendar, and the whole diary opened at the day chosen.
+                if (ShelfOff.PICK !in off) stringResource(R.string.book_pick).let { title ->
+                    natural += Stood(ShelfOff.PICK, title) { stand(ShelfOff.PICK, title, stringResource(R.string.book_pick_count), null, onOff = { ShelfOff.set(ShelfOff.PICK, true) }, mark = Icons.Rounded.Event) { picking = true } }
                 }
                 if (ShelfOff.COASTER !in off) stringResource(R.string.book_coaster).let { title ->
                     natural += Stood(ShelfOff.COASTER, title) { stand(ShelfOff.COASTER, title, stringResource(R.string.book_count, made.count), made.coaster, onOff = { ShelfOff.set(ShelfOff.COASTER, true) }) {
@@ -342,6 +392,32 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
                 }
             }
             if (Library.loaded) further.forEach { book ->
+                if (book.kind == Book.SEARCH) {
+                    // A kept search: what its words find now; what came since it was last opened is counted on its cover.
+                    natural += Stood("b${book.id}", book.name) {
+                        val revisionNow = shiroikuma.hyakumanshunkan.seek.Seek.revision
+                        val own by androidx.compose.runtime.produceState<List<shiroikuma.hyakumanshunkan.data.Photo>?>(null, book.arg, revisionNow, Library.revision) {
+                            value = offMain { shiroikuma.hyakumanshunkan.seek.Seek.find(context.applicationContext, Library.photos.filter { !it.hidden }, book.arg).orEmpty() }
+                        }
+                        val list = own.orEmpty()
+                        val news = remember(list) { SeekShelf.seen(book.id).let { seen -> list.count { it.id !in seen } } }
+                        val count = stringResource(R.string.book_count, list.size) + if (news > 0) " · +$news" else ""
+                        stand("b${book.id}", book.name, count, Library.photo(book.cover) ?: list.maxByOrNull { it.taken }, { renaming = book }, { deleting = book }, mark = Icons.Rounded.Search) {
+                            if (own != null) { SeekShelf.open(book, list.map { it.id }); Nav.shelfQuery = "" }
+                        }
+                    }
+                    return@forEach
+                }
+                if (book.kind == Book.DATE) {
+                    // A kept day: the whole diary, opened there.
+                    val day = book.arg.toLongOrNull() ?: return@forEach
+                    natural += Stood("b${book.id}", book.name + " " + dated(day)) {
+                        val photo = Library.photo(book.cover) ?: photos.lastOrNull { !it.hidden && shiroikuma.hyakumanshunkan.diary.Diary.dayOf(it.taken, dayStart) == day }
+                        val many = remember(day, Library.revision, dayStart) { photos.count { !it.hidden && shiroikuma.hyakumanshunkan.diary.Diary.dayOf(it.taken, dayStart) == day } }
+                        stand("b${book.id}", book.name, stringResource(R.string.book_count, many), photo, { renaming = book }, { deleting = book }, mark = Icons.Rounded.Event) { openAt(0, day, photo?.id) }
+                    }
+                    return@forEach
+                }
                 natural += Stood("b${book.id}", book.name) {
                     val own = remember(book.id, book.arg, Library.revision, notes) { Library.photosOf(book).filter { !it.hidden } }
                     stand("b${book.id}", book.name, stringResource(R.string.book_count, own.size), Library.photo(book.cover) ?: own.lastOrNull(), { renaming = book }, { deleting = book }) {
@@ -376,7 +452,27 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             val order = remember(keys, saved) { shiroikuma.hyakumanshunkan.diary.ShelfOrder.arrange(keys, saved) }
             val ordered = natural.associateBy { it.key }.let { byKey -> order.mapNotNull { byKey[it] } }
             val words = remember(query) { shiroikuma.hyakumanshunkan.sk.skFold(query).split(Regex("\\s+")).filter { it.isNotEmpty() } }
-            val found = if (words.isEmpty()) ordered else ordered.filter { book -> shiroikuma.hyakumanshunkan.sk.skFold(book.words).let { folded -> words.all { it in folded } } }
+            val named = if (within != null) emptyList() else if (words.isEmpty()) ordered else ordered.filter { book -> shiroikuma.hyakumanshunkan.sk.skFold(book.words).let { folded -> words.all { it in folded } } }
+            // What the search found, as books: years, months, days.
+            val seekStood = if (full.isBlank()) emptyList() else seekView.volumes.map { v ->
+                val fresh1 = if (v.fresh > 0) " · +${v.fresh}" else ""
+                val photo = Library.photo(v.cover)
+                when (v) {
+                    is shiroikuma.hyakumanshunkan.seek.Shelving.Volume.Year -> {
+                        val title = Captions.year(java.time.LocalDate.of(v.year, 1, 1).toEpochDay() * shiroikuma.hyakumanshunkan.diary.Diary.DAY_MS, locale)
+                        Stood("sy${v.year}", title) { stand("sy${v.year}", title, stringResource(R.string.book_count, v.count) + fresh1, photo) { SeekShelf.year = v.year } }
+                    }
+                    is shiroikuma.hyakumanshunkan.seek.Shelving.Volume.Month -> {
+                        val title = Captions.monthYear(java.time.LocalDate.of(v.year, v.month, 1).toEpochDay() * shiroikuma.hyakumanshunkan.diary.Diary.DAY_MS, locale)
+                        Stood("sm${v.year}-${v.month}", title) { stand("sm${v.year}-${v.month}", title, stringResource(R.string.book_count, v.count) + fresh1, photo) { SeekShelf.year = v.year; SeekShelf.month = v.month } }
+                    }
+                    is shiroikuma.hyakumanshunkan.seek.Shelving.Volume.Day -> {
+                        val title = dated(v.day)
+                        Stood("sd${v.day}", title) { stand("sd${v.day}", title, stringResource(R.string.book_count, v.count) + fresh1, photo) { openAt(0, v.day, v.cover) } }
+                    }
+                }
+            }
+            val found = named + seekStood
             // Where the covers stand, in pixels of the shelves' whole length: a place is as wide as its share of a shelf, and one shelf lies a shelf's height below the other.
             val density = LocalDensity.current
             val placePx = with(density) { place.toPx() }
@@ -444,7 +540,7 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
                             }
                         }
                         if (shelf == 1 && Library.loaded && photos.isEmpty()) EmptyShelf(actions)
-                        if (shelf == 0 && found.isEmpty() && words.isNotEmpty()) Text(stringResource(R.string.sk_ui_search_none), color = SkUi.color(SkRole.PAGE_DATE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp,
+                        if (shelf == 0 && found.isEmpty() && full.isNotBlank() && searched) Text(stringResource(R.string.sk_ui_search_none), color = SkUi.color(SkRole.PAGE_DATE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 24.dp))
                     }
                     Spacer(Modifier.height(plank))
@@ -464,6 +560,17 @@ fun ShelfScreen(onOpenBook: (Long) -> Unit, onOpenUi: () -> Unit) {
             ) { Text(stringResource(R.string.book_delete_ask, Trips.title(n, appLocale())), color = SkUi.color(SkRole.DIALOG_TEXT), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp) }
         }
         deleting?.let { DeleteBookDialog(it) { deleting = null } }
+        if (picking) {
+            val start = AppState.int(AppState.DAY_START, 0)
+            val days = remember(Library.revision, start) { Library.photos.filter { !it.hidden }.mapTo(HashSet()) { shiroikuma.hyakumanshunkan.diary.Diary.dayOf(it.taken, start) } }
+            DatePick(days, onDismiss = { picking = false }) { day ->
+                picking = false
+                val photo = Library.photos.lastOrNull { !it.hidden && shiroikuma.hyakumanshunkan.diary.Diary.dayOf(it.taken, start) == day }
+                openAt(0, day, photo?.id)
+                // The book opened at a day of one's choosing offers to stay on the shelf.
+                Nav.picked = day
+            }
+        }
         val exif = Indexer.exifProgress
         val focus = shiroikuma.hyakumanshunkan.index.Focus.progress
         val places = shiroikuma.hyakumanshunkan.index.Places.progress
@@ -560,7 +667,7 @@ internal fun shelfBooks(width: Float, cover: Float): Int = (width / (cover * 1.2
 private val COVER_TITLE_STEPS = listOf(0.12f to 1, 0.1f to 1, 0.085f to 1, 0.07f to 2, 0.058f to 2)
 
 @Composable
-private fun Cover(title: String, count: String, cover: shiroikuma.hyakumanshunkan.data.Photo?, width: Dp, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, onOff: (() -> Unit)?, menu: Boolean, onMenu: () -> Unit, onHold: () -> Unit, onClick: () -> Unit) {
+private fun Cover(title: String, count: String, cover: shiroikuma.hyakumanshunkan.data.Photo?, width: Dp, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, onOff: (() -> Unit)?, menu: Boolean, onMenu: () -> Unit, onHold: () -> Unit, mark: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
     val frame = SkUi.dp(SkSize.COVER_FRAME)
     val px = with(LocalDensity.current) { width.roundToPx() }
@@ -588,8 +695,13 @@ private fun Cover(title: String, count: String, cover: shiroikuma.hyakumanshunka
             }
             Text(count, color = SkUi.color(SkRole.COVER_COUNT), fontSize = (width.value * 0.055f).sp, lineHeight = (width.value * 0.075f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (cover != null) PhotoImage(cover, px, Modifier.fillMaxWidth().weight(1f))
-        else Box(Modifier.fillMaxWidth().weight(1f).padding(frame).background(SkUi.color(SkRole.PAGE_PLACEHOLDER)))
+        // A mark says what kind of book it is: a kept search, a day to be chosen.
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (cover != null) PhotoImage(cover, px, Modifier.fillMaxSize())
+            else Box(Modifier.fillMaxSize().padding(frame).background(SkUi.color(SkRole.PAGE_PLACEHOLDER)))
+            if (mark != null) Icon(mark, null, tint = SkUi.color(SkRole.ACCENT), modifier = Modifier.align(if (cover != null) Alignment.TopEnd else Alignment.Center)
+                .padding(width * 0.04f).background(SkUi.color(SkRole.COVER_GROUND).copy(alpha = if (cover != null) 0.7f else 0f), CircleShape).padding(width * 0.03f).size(width * (if (cover != null) 0.14f else 0.3f)))
+        }
     }
 }
 

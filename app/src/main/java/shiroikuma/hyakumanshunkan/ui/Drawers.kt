@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.CollectionsBookmark
@@ -260,13 +261,14 @@ fun HeldStrip(photo: Photo, page: DiaryPage?, close: () -> Unit, onView: () -> U
  * Held and carried, a pill is put elsewhere, and the order is kept; the pills of the page keep their place while no page is open.
  */
 @Composable
-fun BookPills(page: DiaryPage?, close: () -> Unit, onView: (Int) -> Unit, onStay: (() -> Unit)?, onGuide: () -> Unit, onOpenUi: () -> Unit, onClose: () -> Unit, onSlideshow: () -> Unit, onPdf: () -> Unit, own: Boolean) {
+fun BookPills(page: DiaryPage?, close: () -> Unit, onView: (Int) -> Unit, onStay: (() -> Unit)?, onGuide: () -> Unit, onOpenUi: () -> Unit, onClose: () -> Unit, onSlideshow: () -> Unit, onPdf: () -> Unit, own: Boolean, onKeep: (() -> Unit)? = null) {
     val context = LocalContext.current
     val actions = rememberImportActions()
     val share = SkRole.ICON_SHARE
     val other = SkRole.ICON_CONTACT
     val view = SkRole.ICON_VIEW
     val pills = buildList {
+        if (onKeep != null) add(BarPill("keep_day", Icons.Rounded.BookmarkAdd, SkRole.ICON_CALL, R.string.book_pick_keep, main = true) { close(); onKeep() })
         if (onStay != null) add(BarPill("stay", Icons.Rounded.Anchor, SkRole.ICON_CALL, R.string.menu_stay, main = true) { close(); onStay() })
         add(BarPill("timeline", Icons.Rounded.BarChart, view, R.string.view_timeline, main = onStay == null, opens = true) { close(); onView(1) })
         add(BarPill("calendar", Icons.Rounded.CalendarMonth, view, R.string.view_calendar, opens = true) { close(); onView(2) })
@@ -302,6 +304,7 @@ fun PhotoPills(photo: Photo, close: () -> Unit, onView: (() -> Unit)? = null) {
         if (onView != null) SkPill(stringResource(R.string.menu_view), main = true, opens = true, icon = Icons.Rounded.Image, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); onView() }
         SkPill(stringResource(R.string.menu_rotate), icon = Icons.AutoMirrored.Rounded.RotateRight, iconTint = other) { Actions.turn(context, photo.id) }
         SkPill(stringResource(R.string.menu_info), opens = true, icon = Icons.Rounded.Info, iconTint = other) { close(); Actions.info = photo.id }
+        SkPill(stringResource(R.string.tag_title), opens = true, icon = Icons.Rounded.Sell, iconTint = SkUi.color(SkRole.ICON_CALL)) { close(); Actions.tagging = photo.id }
         SkPill(stringResource(R.string.menu_cover), icon = Icons.Rounded.AutoStories, iconTint = SkUi.color(SkRole.ICON_VIEW)) { close(); Actions.setCover(context, photo.id) }
         SkPill(stringResource(R.string.menu_focus), opens = true, icon = Icons.Rounded.CenterFocusStrong, iconTint = other) { close(); Actions.focus = photo.id }
         SkPill(stringResource(if (photo.hidden) R.string.menu_unhide else R.string.menu_hide), icon = if (photo.hidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff, iconTint = SkUi.color(SkRole.ICON_BLOCK)) { Actions.setHidden(context, photo.id, !photo.hidden) }

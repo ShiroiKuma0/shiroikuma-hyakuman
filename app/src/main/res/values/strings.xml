@@ -6,6 +6,7 @@
     <string name="sk_about_author_value" translatable="false">白い熊</string>
     <string name="sk_about_licence_value" translatable="false">GPL-3.0-or-later</string>
     <string name="sk_about_places_value" translatable="false">GeoNames (geonames.org) · CC BY 4.0</string>
+    <string name="sk_about_seek_value" translatable="false">YOLOX-Nano · YuNet · SFace · DINOv2 · MediaPipe · ONNX Runtime</string>
     <string name="sk_ok">OK</string>
     <string name="sk_cancel">Cancel</string>
     <string name="sk_back">Back</string>
@@ -77,6 +78,7 @@
     <string name="sk_about_author">Author</string>
     <string name="sk_about_licence">Licence</string>
     <string name="sk_about_places">Names of places</string>
+    <string name="sk_about_seek">What the search recognises</string>
     <string name="sk_about_source">Source code on GitHub</string>
     <string name="sk_about_no_browser">No browser is installed to open this address.</string>
     <string name="sk_pv_accent_on_ground">The accent on the background</string>
@@ -425,7 +427,7 @@
     <string name="reading_follow">As the diary is set</string>
     <string name="reading_period_note">Without a period every photo of the book is on a page, so that a day takes as many pages as it needs.</string>
     <string name="reading_one_day_note">A journey of one day shows every photo, page after page, until it is set otherwise here.</string>
-    <string name="shelf_search_hint">Search the books by name</string>
+    <string name="shelf_search_hint">Search books and photos</string>
     <string name="book_on_this_day">On this day</string>
     <string name="book_years">On this day, year by year</string>
     <string name="book_any_day">Surprise</string>
@@ -674,4 +676,46 @@
     <string name="shelf_about_import">Takes photos into the diary: it looks for new camera photos, or takes in a directory you choose. The photos stay where they are; nothing is copied.</string>
     <string name="shelf_pill_views">Views</string>
     <string name="shelf_pill_import">Add photos</string>
+    <!-- The search of the photos -->
+    <string name="seek_hint">Search photos: dog, Hawaiʻi, red, smile …</string>
+    <string name="seek_progress">Search: %1$d of %2$d photos read so far</string>
+    <string name="seek_stop">Stop</string>
+    <string name="seek_none">No photo matches.</string>
+    <string name="seek_found">Photos found: %1$d</string>
+    <string name="seek_show">Show in the Gallery</string>
+    <string name="seek_fresh">(+%1$d new)</string>
+    <string name="seek_keep">Keep as a book</string>
+    <string name="seek_kept">The search stands on the shelf as a book.</string>
+    <string name="book_pick">On a day …</string>
+    <string name="book_pick_count">Choose a day</string>
+    <string name="book_pick_day">Open the diary at a day</string>
+    <string name="book_pick_open">Open</string>
+    <string name="book_pick_note">The days with photos are framed. A touch on the month shows the years.</string>
+    <string name="book_pick_keep">Keep on the shelf</string>
+    <string name="book_pick_kept">The day stands on the shelf as a book.</string>
+    <string name="set_shelf_pick_note">A calendar: the whole diary opens at the day you choose, and the day can be kept on the shelf.</string>
+    <string name="tag_title">Names and tags</string>
+    <string name="tag_note">A name given to a face, or a tag given to the photo, is a word the search finds it by. Searching for it then also offers photos that look alike, under “Perhaps also”.</string>
+    <string name="tag_faces">Faces</string>
+    <string name="tag_photo">The whole photo</string>
+    <string name="tag_name_face">Name …</string>
+    <string name="tag_add">Add a tag …</string>
+    <string name="tag_name_hint">Whose face is it?</string>
+    <string name="tag_hint">What does the photo show?</string>
+    <string name="tag_give">Give</string>
+    <string name="tag_no_faces">The search found no face in this photo.</string>
+    <string name="tag_not_read">This photo has not been read for the search yet.</string>
+    <string name="tag_face_unknown">This face is too small or turned away to be told apart.</string>
+    <string name="tag_perhaps">Perhaps also</string>
+    <string name="tag_perhaps_note">Photos that look like those given the name or tag. ✓ gives it to them, ✗ teaches the search that they are not; every answer sharpens the next search.</string>
+    <string name="tag_yes">Yes, it is</string>
+    <string name="tag_no">No, it is not</string>
+    <string name="seek_recent">Latest searches</string>
+    <string name="tag_manage">Names and tags</string>
+    <string name="tag_manage_note">The names of people and the tags of photos taught to the search: rename them — two of the same name become one — or forget them.</string>
+    <string name="tag_none">Nothing has been taught yet. Names and tags are given in the strip at the foot of the photo viewer.</string>
+    <string name="tag_people">People</string>
+    <string name="tag_tags">Tags</string>
+    <string name="tag_forget">Forget</string>
+    <string name="tag_many_note">Tags given here go to all %1$d marked photos. A tag all of them carry is taken away from all with ×. Faces are named one photo at a time.</string>
 </resources>

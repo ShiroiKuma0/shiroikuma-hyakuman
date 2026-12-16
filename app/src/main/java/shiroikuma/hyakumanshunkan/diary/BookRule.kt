@@ -7,6 +7,8 @@ object BookRule {
     const val DIRECTORY = 2
     const val RANGE = 3
     const val ON_THIS_DAY = 4
+    const val SEARCH = 8
+    const val DATE = 9
 
     /**
      * Whether a photo lying in [dir], taken at [taken] (wall clock as if UTC) and carrying [notes],
@@ -24,6 +26,9 @@ object BookRule {
             val date = java.time.LocalDate.ofEpochDay(Math.floorDiv(taken, Diary.DAY_MS))
             date.monthValue == month && date.dayOfMonth == day
         }
+        DATE -> arg.toLongOrNull() == Math.floorDiv(taken, Diary.DAY_MS)
+        // What a search finds is not decided here, but by the search itself (Seek).
+        SEARCH -> false
         else -> true
     }
 

@@ -57,6 +57,9 @@ object Nav {
     /** What is looked for among the books on the shelf. */
     var shelfQuery by mutableStateOf("")
 
+    /** The whole diary was opened at this day from "On a day …": the book offers to keep it on the shelf. */
+    var picked by mutableStateOf<Long?>(null)
+
     /** The page the book was left at, by its key, so that it opens there again. */
     var bookPage: Long? = null
 

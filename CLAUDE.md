@@ -52,8 +52,9 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
 | `index` | `Indexer`: finding photos and videos in the system's index and in a picked directory; the EXIF pass. `Focus`: the pass that finds faces and what stands out. `Places`: the pass that reads where a photo was taken and its clock's zone |
 | `crop` | `Saliency`: where the eye goes in a picture; pure Kotlin, unit-tested |
 | `widget` | the home-screen widget |
-| `ui` | bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the books the diary puts on the shelf by itself (`Wander`), the timeline, calendar, years side by side and search of the notes (`Views`), the stream of every photo, from which runs of photos are put into journeys, and the journeys made by hand (`Stream`: `ByHand`, `Trips`), the gallery of every photo and of the albums, with the grid whose squares two fingers resize (`Gallery`: `PinchGrid`), the desk of shuffled, loose pictures (`Desk`), the directories that are looked at without being in the diary (`Sources`), the pictures the system's index knows and the diary does not hold yet, shown in the gallery (`Fresh`), the hand-over of a directory to 白い熊 写真掃除 (`Soji`: an explicit intent with `path`, `deep` and `photo`; nothing comes back), what is done with the files themselves at a command — delete, rename, move, copy, share (`Files`: `FileOps`), the list of files that can be given a better name, and how names are proposed (`Names`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
+| `ui` | the naming of faces and tagging of photos, the suggestions of the search field and the list of names and tags (`Tags`), bookshelf, selection screen, book and pages, viewer, the menus and dialogs of photo and page (`PhotoActions`), the strips that slide out at foot and head with their pills and sticky notes (`Drawers`), the guide and date jump (`BookExtras`), the dialogs of further books and note names (`Books`), the books the diary puts on the shelf by itself (`Wander`), the timeline, calendar, years side by side and search of the notes (`Views`), the stream of every photo, from which runs of photos are put into journeys, and the journeys made by hand (`Stream`: `ByHand`, `Trips`), the gallery of every photo and of the albums, with the grid whose squares two fingers resize (`Gallery`: `PinchGrid`), the desk of shuffled, loose pictures (`Desk`), the directories that are looked at without being in the diary (`Sources`), the pictures the system's index knows and the diary does not hold yet, shown in the gallery (`Fresh`), the hand-over of a directory to 白い熊 写真掃除 (`Soji`: an explicit intent with `path`, `deep` and `photo`; nothing comes back), what is done with the files themselves at a command — delete, rename, move, copy, share (`Files`: `FileOps`), the list of files that can be given a better name, and how names are proposed (`Names`), the large page picture (`PageRenderer`), the settings sections, the picture loader |
 | `sk` | the theme: colour roles, sizes, fonts, pills, switches, dialogs, menus, rows, the UI page, Export / Import, app language (from 白い熊 時間) |
+| `seek` | the search of the photos (“dog, Hawaiʻi, red, smile …”): the words a photo is found by in English, Japanese and Czech and how a query matches (`Lookup`), the places of GeoNames by position (`Atlas`), the colours (`Colours`), what is taken from the finders' answers (`Things`, `Faces`), the height of the sun (`Sun`), how a face is set upright (`Align`) and what is found by example (`Teach`), how what a search found stands on the shelf as years, months and days (`Shelving`) — all pure Kotlin, unit-tested; the finders on the phone (`Finder`: YOLOX-Nano, `FaceReader`: YuNet, SFace and MediaPipe, `Looker`: DINOv2), and the reading in the background with what a query finds (`Seek`) |
 | `diag` | diagnostics: the index trace and the work trace (faces, widget, PDF, page pictures, backup), each behind a switch that is off by default |
 
 `.scratch/icon/` holds the icon's generator and the screenshot it is traced from;
@@ -117,4 +118,30 @@ starting a stage. Its six stages are all in; `CHANGELOG-shiroikuma.md` says what
   `shiroikuma.shashinsoji.action.MOVED` to the package `shiroikuma.shashinsoji`, extras `from`
   and `to` (two `String[]` of absolute paths); 写真掃除 lets its rows follow, and also knows a
   moved file by its size and time of change. Tell the 写真掃除 chat before changing any of it.
+- **The search reads every photo in the background, never in 白い熊's way** (`Seek`): newest
+  first, after the other passes, in batches written down at once, with a line of its own and a
+  Stop that stops that reading alone. What it read lies in the table `looks` with
+  `Seek.VERSION`; raise that number whenever what is read or how changes, so that only the
+  older ones are read again. The table travels in Export / Import and is merged by file like
+  the rest of the index. It came from 白い熊 写真掃除 (its commit `e6d89b9`), which no longer
+  has it.
+- **What a search found stands on the shelf as books** (`SeekShelf`, `Shelving`): years,
+  months, days; a day opens the whole diary there (`openAt`). A kept search is a book of kind
+  `SEARCH` whose `arg` is its words — it is never a list of photos, so it is never out of date;
+  what it found at its last opening is kept in the preference `seek_seen_<book id>`. A kept day
+  is a book of kind `DATE` whose `arg` is the day. Both are never opened by `BookScreen` as books
+  of their own (`BookRule` gives `SEARCH` no photos).
+- **Nothing the libraries bring may reach the network**: MediaPipe's `INTERNET` and
+  `ACCESS_NETWORK_STATE` are removed in the manifest — check the merged manifest after every
+  change of a library. MediaPipe asks for Android 9: below it `FaceReader` reads no faces, and
+  `minSdk` stays 26.
+- **Names and tags teach the search** (`Tags`, `Teach`): a name (kind 0) is given to a face,
+  a tag (kind 1) to a whole photo, in the tables `tags` and `tagged`; a given one (`yes` 1) is a
+  word the photo is found by, a refused one (`yes` 0, from ✗) only a counter-example. What a
+  name or tag perhaps shows besides is offered in the Gallery, never put into a book. Faces are
+  numbered in `faceprints` as they were read; when a photo is read again, a name follows the
+  face whose frame lies most over the old one (`Library.refollow`). Fingerprints are 8-bit
+  (`Teach.pack`) and travel in Export / Import as `{"b64": …}`.
+- The search's places are `atlas.tsv.gz` (GeoNames cities1000, regions, Japanese and Czech
+  names), made by `.scratch/geo/build_places.py`; the journeys keep `places.tsv`.
 - No file written on the phone ends in `.log`.

@@ -19,6 +19,9 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.Close
 import shiroikuma.hyakumanshunkan.sk.SkMenu
 import shiroikuma.hyakumanshunkan.sk.SkMenuItem
 import shiroikuma.hyakumanshunkan.sk.SkMenuToggle
@@ -164,6 +167,9 @@ object Gallery {
     /** The headings that were shut, by their keys. */
     var shut by mutableStateOf<Set<String>>(emptySet())
 
+    /** The words the photos are searched by ([shiroikuma.hyakumanshunkan.seek.Seek]); empty shows them all. */
+    var query by mutableStateOf("")
+
     /** The pictures that were marked, by a long touch: what is done with them stands at the head. */
     var picked by mutableStateOf<Set<Long>>(emptySet())
 
@@ -188,6 +194,12 @@ private sealed class Cell(val key: String) {
     /** A heading: the first moment and the day of what stands under it. */
     class Head(key: String, val taken: Long, val day: Long, val count: Int, val shut: Boolean) : Cell(key)
     class Shot(val photo: Photo) : Cell("p${photo.id}")
+
+    /** The heading over what the names and tags of a search perhaps show. */
+    object Perhaps : Cell("perhaps")
+
+    /** A photo that perhaps shows what was searched for: ✓ makes it an example, ✗ a counter-example. */
+    class Maybe(val perhaps: shiroikuma.hyakumanshunkan.seek.Seek.Perhaps) : Cell("q${perhaps.photo.id}")
 }
 
 private class Seen(val source: String?, val all: List<Photo>, val cells: List<Cell>, val photos: Int, val videos: Int)
@@ -300,11 +312,19 @@ fun GalleryScreen(onBack: () -> Unit) {
             }) { Text(stringResource(R.string.grant_note, Sources.called("s:$tree")), color = SkUi.color(SkRole.DIALOG_TEXT), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp) }
     }
 
-    val found by produceState<Seen?>(null, revision, reread, group, oldest, kind, hidden, source, shut, deepAlbums, shallow, Trips.revision, listing, Fresh.revision) {
+    val query = Gallery.query
+    // While a search is shown it fills in as photos are read for it.
+    val sought = if (query.isBlank()) 0 else shiroikuma.hyakumanshunkan.seek.Seek.revision
+    val taught = if (query.isBlank()) null else Library.tagged
+    val found by produceState<Seen?>(null, revision, reread, group, oldest, kind, hidden, source, shut, deepAlbums, shallow, Trips.revision, listing, Fresh.revision, query, sought, taught) {
         if (listing) return@produceState
         value = offMain {
-            val all = kept(sourcePhotos(context.applicationContext, source), kind, hidden).let { if (oldest) it else it.asReversed() }
-            Gallery.photos = all
+            val base = kept(sourcePhotos(context.applicationContext, source), kind, hidden).let { if (oldest) it else it.asReversed() }
+            val all = shiroikuma.hyakumanshunkan.seek.Seek.find(context, base, query) ?: base
+            // What the names and tags searched for perhaps show besides, the closest first.
+            val ids = all.mapTo(HashSet()) { it.id }
+            val maybe = if (query.isBlank()) emptyList() else shiroikuma.hyakumanshunkan.seek.Seek.perhaps(context, base, query).filter { it.photo.id !in ids }
+            Gallery.photos = all + maybe.map { it.photo }
             val cells = ArrayList<Cell>(all.size + 64)
             if (group == 3) all.forEach { cells += Cell.Shot(it) }
             else {
@@ -317,11 +337,14 @@ fun GalleryScreen(onBack: () -> Unit) {
                     if (key !in shut) own.forEach { cells += Cell.Shot(it) }
                 }
             }
+            if (maybe.isNotEmpty()) { cells += Cell.Perhaps; maybe.forEach { cells += Cell.Maybe(it) } }
             Seen(source, all, cells, all.count { !it.video }, all.count { it.video })
         }
     }
     // What was read for another source is not this one's.
     val shown = found?.takeIf { it.source == source }
+    // A search that found something and stood for a while is among the latest searches.
+    LaunchedEffect(query, shown?.all?.isNotEmpty()) { if (query.isNotBlank() && shown?.all?.isNotEmpty() == true) { kotlinx.coroutines.delay(3000); SeekShelf.remember(query) } }
     // The files of what is shown that could have a better name.
     val rules = Names.rules()
     val here = source ?: ""
@@ -437,6 +460,10 @@ fun GalleryScreen(onBack: () -> Unit) {
                 Gallery.source = key
             }
         }
+        if (!listing) {
+            SeekField(query, { Gallery.query = it })
+            SeekLine()
+        }
         if (listing) {
             val all = entries ?: return@Column
             val side = 150.dp
@@ -490,7 +517,7 @@ fun GalleryScreen(onBack: () -> Unit) {
         }
         if (shown == null) { if (outside) Text(stringResource(R.string.gallery_reading), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp, modifier = Modifier.padding(24.dp)); return@Column }
         val cells = shown.cells
-        if (shown.all.isEmpty()) { Text(stringResource(R.string.stream_none), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp, modifier = Modifier.padding(24.dp)); return@Column }
+        if (shown.all.isEmpty() && shown.cells.isEmpty()) { Text(stringResource(if (query.isBlank()) R.string.stream_none else R.string.seek_none), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = SkUi.size(SkSize.LABEL_SIZE).sp, modifier = Modifier.padding(24.dp)); return@Column }
         if (desk) { Desk(shown.all); return@Column }
         if (naming) { NamesList(listed); return@Column }
         // Pictures are marked by a long touch; what is done with the marked ones stands at the head.
@@ -503,6 +530,11 @@ fun GalleryScreen(onBack: () -> Unit) {
                 if (picked.any { it < 0 }) SkPill(stringResource(R.string.gallery_to_diary), main = true, icon = Icons.Rounded.AddPhotoAlternate, iconTint = SkUi.color(SkRole.ICON_CALL)) { importPicked(context, picked.filter { it < 0 }); Gallery.picked = emptySet() }
                 SkPill(stringResource(R.string.file_share), opens = true, icon = Icons.Rounded.Share, iconTint = SkUi.color(SkRole.ICON_SHARE)) { FileOps.share(context, picked.mapNotNull { anyPhoto(it) }) }
                 if (one != null) SkPill(stringResource(R.string.menu_info), opens = true, icon = Icons.Rounded.Info, iconTint = other) { Actions.info = one }
+                // Names and tags are kept by photos of the diary: one photo opens its faces too, several are tagged together.
+                val ours = picked.filter { it > 0 }
+                if (ours.isNotEmpty()) SkPill(stringResource(R.string.tag_title), opens = true, icon = Icons.Rounded.Sell, iconTint = SkUi.color(SkRole.ICON_CALL)) {
+                    if (ours.size == 1) Actions.tagging = ours[0] else Actions.taggingMany = ours
+                }
                 if (one != null) SkPill(stringResource(R.string.file_rename), opens = true, icon = Icons.Rounded.DriveFileRenameOutline, iconTint = other) { FileOps.start(FileOps.RENAME, picked) }
                 SkPill(stringResource(R.string.file_move), opens = true, icon = Icons.AutoMirrored.Rounded.DriveFileMove, iconTint = other) { FileOps.start(FileOps.MOVE, picked) }
                 TargetPills({ picked })
@@ -521,7 +553,7 @@ fun GalleryScreen(onBack: () -> Unit) {
             when (val cell = cells.getOrNull(i)) { is Cell.Head -> cell.taken; is Cell.Shot -> cell.photo.taken; else -> null }?.let { Captions.monthYear(it, locale) }
         }) { columns, px, side ->
             LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), state = state) {
-                items(cells, key = { it.key }, span = { if (it is Cell.Shot) GridItemSpan(1) else GridItemSpan(maxLineSpan) }, contentType = { it::class }) { cell ->
+                items(cells, key = { it.key }, span = { if (it is Cell.Shot || it is Cell.Maybe) GridItemSpan(1) else GridItemSpan(maxLineSpan) }, contentType = { it::class }) { cell ->
                     when (cell) {
                         is Cell.Head -> Row(
                             Modifier.fillMaxWidth().clickable { Gallery.shut = if (cell.shut) Gallery.shut - cell.key else Gallery.shut + cell.key }.padding(start = 8.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
@@ -538,6 +570,27 @@ fun GalleryScreen(onBack: () -> Unit) {
                                 modifier = Modifier.padding(start = 6.dp).weight(1f),
                             )
                             Text(stringResource(R.string.book_count, cell.count), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp())
+                        }
+                        is Cell.Perhaps -> Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 18.dp, bottom = 6.dp)) {
+                            Text(stringResource(R.string.tag_perhaps), color = SkUi.color(SkRole.LIST_PRIMARY), fontSize = SkUi.size(SkSize.HEADING_SIZE).sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.tag_perhaps_note), color = SkUi.color(SkRole.TEXT_NOTE), fontSize = noteSp(), modifier = Modifier.padding(top = 2.dp))
+                        }
+                        is Cell.Maybe -> {
+                            val p = cell.perhaps
+                            fun answer(yes: Boolean) = Work.scope.launch {
+                                p.tags.forEach { tag ->
+                                    val face = if (tag.kind == shiroikuma.hyakumanshunkan.seek.Teach.PERSON) p.face else -1
+                                    if (tag.kind != shiroikuma.hyakumanshunkan.seek.Teach.PERSON || face >= 0) Library.setTagged(context.applicationContext, tag.name, tag.kind, p.photo.id, face, yes)
+                                }
+                            }
+                            Box(Modifier.aspectRatio(1f).padding(1.dp).combinedClickable(onLongClick = {}) { Nav.viewer = p.photo.id }) {
+                                PhotoImage(p.photo, px, Modifier.fillMaxSize(), crop = square)
+                                if (p.photo.video) PlayMark(Modifier.align(Alignment.Center), side * 0.32f)
+                                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(SkUi.color(SkRole.GROUND).copy(alpha = 0.6f)), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    Icon(Icons.Rounded.Check, stringResource(R.string.tag_yes), tint = SkUi.color(SkRole.ACCENT), modifier = Modifier.clip(CircleShape).clickable { answer(true) }.padding(4.dp).size(side * 0.22f))
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.tag_no), tint = SkUi.color(SkRole.ICON_BLOCK), modifier = Modifier.clip(CircleShape).clickable { answer(false) }.padding(4.dp).size(side * 0.22f))
+                                }
+                            }
                         }
                         is Cell.Shot -> {
                             val id = cell.photo.id

@@ -23,6 +23,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -86,6 +87,9 @@ fun ViewerScreen(startId: Long, onOpenUi: () -> Unit, onBack: () -> Unit) {
                     Text(Captions.fullDate(current.taken, locale) + "  " + Captions.time(current.taken) + (if (current.hidden) "  ·  " + stringResource(R.string.viewer_hidden) else "") + (if (current.comment.isNotEmpty()) "  ·  " + current.comment else ""), color = SkUi.color(SkRole.VIEWER_DATE), fontSize = SkUi.size(SkSize.NOTE_SIZE).sp, maxLines = 1)
                 }
             }
+            // Names and tags at one touch, for a photo of the diary.
+            if (current != null && current.id > 0) Icon(Icons.Rounded.Sell, stringResource(R.string.tag_title), tint = SkUi.color(SkRole.ICON_BUTTON),
+                modifier = Modifier.padding(end = 8.dp).skIconFrame().clip(CircleShape).clickable { Actions.tagging = current.id }.padding(10.dp).size(24.dp))
             if (current != null) Box {
                 Icon(Icons.Rounded.MoreVert, stringResource(R.string.menu_photo), tint = SkUi.color(SkRole.ICON_BUTTON),
                     modifier = Modifier.skIconFrame().clip(CircleShape).combinedClickable(onLongClick = onOpenUi, onClick = { drawer = if (drawer == Drawer.BOTTOM) Drawer.NONE else Drawer.BOTTOM }).padding(10.dp).size(24.dp))

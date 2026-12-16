@@ -68,6 +68,12 @@ class Book(
 
         /** A journey made by hand: the photos that were put into it, and nothing else. [arg] is its number. */
         const val HAND = 7
+
+        /** A kept search: [arg] is its words; it holds what they find, new photos as soon as they are read. */
+        const val SEARCH = 8
+
+        /** A kept day: [arg] is the day, counted from 1970-01-01; it opens the whole diary there. */
+        const val DATE = 9
         val All = Book(0, "", ALL, "", -1)
 
         /** The book of the journey made by hand with the number [n]: -1001 and below. */
@@ -141,7 +147,21 @@ object Library {
     private val PLACE = listOf("lat REAL", "lon REAL", "zone INTEGER", "placed INTEGER NOT NULL DEFAULT 0")
     private const val ZONES = "CREATE TABLE zones (hour INTEGER PRIMARY KEY, shift INTEGER NOT NULL) WITHOUT ROWID"
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, DB, null, 11) {
+    // What the search found in a photo, read under the version [version] of the reading (Seek.VERSION): the classes of COCO
+    // ("16,0"), the colours (18 numbers), and its faces — how many (-1 not read), how many with eyes closed, how much they smile.
+    private const val LOOKS = "CREATE TABLE looks (photo INTEGER PRIMARY KEY, version INTEGER NOT NULL, things TEXT NOT NULL DEFAULT '', " +
+        "colours TEXT NOT NULL DEFAULT '', faces INTEGER NOT NULL DEFAULT -1, closed INTEGER NOT NULL DEFAULT 0, smile REAL NOT NULL DEFAULT 0, scene BLOB)"
+
+    // The faces the search found in a photo, numbered from 0: the frame, as shares of the upright picture, and the fingerprint.
+    private const val FACEPRINTS = "CREATE TABLE faceprints (photo INTEGER NOT NULL, n INTEGER NOT NULL, x0 REAL NOT NULL, y0 REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL, " +
+        "print BLOB, PRIMARY KEY (photo, n)) WITHOUT ROWID"
+
+    // The names of people (kind 0) and the tags of photos (kind 1) taught to the search, and where they were given: to a face
+    // (face, its number) or to a whole photo (face -1), as an example (yes 1) or as a counter-example (yes 0).
+    private const val TAGS = "CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind INTEGER NOT NULL, UNIQUE (name, kind))"
+    private const val TAGGED = "CREATE TABLE tagged (tag INTEGER NOT NULL, photo INTEGER NOT NULL, face INTEGER NOT NULL, yes INTEGER NOT NULL, PRIMARY KEY (tag, photo, face)) WITHOUT ROWID"
+
+    private class Helper(context: Context) : SQLiteOpenHelper(context, DB, null, 13) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE photos (id INTEGER PRIMARY KEY AUTOINCREMENT, uri TEXT NOT NULL UNIQUE, dir TEXT NOT NULL, name TEXT NOT NULL, " +
@@ -157,6 +177,10 @@ object Library {
             db.execSQL(KEPT)
             db.execSQL(DAY_NOTES)
             db.execSQL(ZONES)
+            db.execSQL(LOOKS)
+            db.execSQL(FACEPRINTS)
+            db.execSQL(TAGS)
+            db.execSQL(TAGGED)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -182,6 +206,9 @@ object Library {
             if (oldVersion in 4..7) db.execSQL("ALTER TABLE kept ADD COLUMN style INTEGER NOT NULL DEFAULT 0")
             if (oldVersion < 9) db.execSQL(ZONES)
             if (oldVersion < 10) PLACE.forEach { db.execSQL("ALTER TABLE photos ADD COLUMN $it") }
+            if (oldVersion < 12) db.execSQL(LOOKS)
+            if (oldVersion == 12) db.execSQL("ALTER TABLE looks ADD COLUMN scene BLOB")
+            if (oldVersion < 13) { db.execSQL(FACEPRINTS); db.execSQL(TAGS); db.execSQL(TAGGED) }
         }
     }
 
@@ -280,7 +307,7 @@ object Library {
 
     // ------------------------------------------------------------------ the backup
 
-    private val tables = listOf("photos", "seen", "notes", "books", "kept", "daynotes")
+    private val tables = listOf("photos", "seen", "notes", "books", "kept", "daynotes", "looks", "faceprints", "tags", "tagged")
 
     /** The whole index as JSON, table by table, for the backup. Call off the main thread. */
     fun exportJson(context: Context): org.json.JSONObject {
@@ -297,6 +324,8 @@ object Library {
                             android.database.Cursor.FIELD_TYPE_INTEGER -> row.put(name, c.getLong(i))
                             android.database.Cursor.FIELD_TYPE_FLOAT -> row.put(name, c.getDouble(i))
                             android.database.Cursor.FIELD_TYPE_STRING -> row.put(name, c.getString(i))
+                            // A fingerprint: its bytes as Base64.
+                            android.database.Cursor.FIELD_TYPE_BLOB -> row.put(name, org.json.JSONObject().put("b64", android.util.Base64.encodeToString(c.getBlob(i), android.util.Base64.NO_WRAP)))
                         }
                     }
                     rows.put(row)
@@ -323,6 +352,7 @@ object Library {
                 is Long -> values.put(key, v)
                 is Number -> values.put(key, v.toDouble())
                 is String -> values.put(key, v)
+                is org.json.JSONObject -> v.optString("b64").takeIf { it.isNotEmpty() || v.has("b64") }?.let { values.put(key, android.util.Base64.decode(it, android.util.Base64.NO_WRAP)) }
             }
         }
         return values
@@ -401,6 +431,41 @@ object Library {
             rows(json, "daynotes").forEach { row ->
                 val text = row.optString("text")
                 if (text.isNotBlank()) db.execSQL("INSERT OR REPLACE INTO daynotes (period, page, text) VALUES (?, ?, ?)", arrayOf<Any>(row.optInt("period"), row.optLong("page"), text))
+            }
+            // What the search read of a photo, unless it was read here under a version as new or newer.
+            val lookColumns = columns(db, "looks")
+            val read = HashMap<Long, Int>()
+            db.rawQuery("SELECT photo, version FROM looks", null).use { c -> while (c.moveToNext()) read[c.getLong(0)] = c.getInt(1) }
+            val took = HashSet<Long>()
+            rows(json, "looks").forEach { row ->
+                val photo = map[row.optLong("photo")] ?: return@forEach
+                if ((read[photo] ?: Int.MIN_VALUE) >= row.optInt("version")) return@forEach
+                val v = values(row, lookColumns, setOf("photo"))
+                v.put("photo", photo)
+                db.insertWithOnConflict("looks", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+                took += photo
+            }
+            // The faces go with what was read of their photo.
+            took.forEach { db.delete("faceprints", "photo = ?", arrayOf(it.toString())) }
+            val printColumns = columns(db, "faceprints")
+            rows(json, "faceprints").forEach { row ->
+                val photo = map[row.optLong("photo")] ?: return@forEach
+                if (photo !in took) return@forEach
+                val v = values(row, printColumns, setOf("photo"))
+                v.put("photo", photo)
+                db.insertWithOnConflict("faceprints", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            // A name or a tag is the same when it is called the same and is of the same kind.
+            val tagMap = HashMap<Long, Long>()
+            rows(json, "tags").forEach { row ->
+                val name = row.optString("name").trim()
+                if (name.isEmpty()) return@forEach
+                tagMap[row.optLong("id")] = tagId(db, name, row.optInt("kind"))
+            }
+            rows(json, "tagged").forEach { row ->
+                val tag = tagMap[row.optLong("tag")] ?: return@forEach
+                val photo = map[row.optLong("photo")] ?: return@forEach
+                db.execSQL("INSERT OR REPLACE INTO tagged (tag, photo, face, yes) VALUES (?, ?, ?, ?)", arrayOf<Any>(tag, photo, row.optInt("face", -1), row.optInt("yes", 1)))
             }
             db.setTransactionSuccessful()
         } finally {
@@ -524,6 +589,7 @@ object Library {
         loadBooks(context)
         loadKept(context)
         loadDayNotes(context)
+        loadTags(context)
         publish(list)
         fillKeptShapes(context)
     }
@@ -708,8 +774,10 @@ object Library {
 
     /** Turns the photo a quarter to the right. The file is not touched. */
     fun turn(context: Context, id: Long) {
-        // A point the app found belongs to the photo as it stood; turned, the photo is looked at again.
+        // A point the app found belongs to the photo as it stood; turned, the photo is looked at again — for the search too.
         db(context).execSQL("UPDATE photos SET focus_set = 0, focus_x = 0.5, focus_y = 0.5 WHERE id = ? AND focus_set = 1", arrayOf<Any>(id))
+        db(context).delete("looks", "photo = ?", arrayOf(id.toString()))
+        db(context).delete("faceprints", "photo = ?", arrayOf(id.toString()))
         // A point set by hand turns with the photo: a quarter to the right puts what was at the left edge to the top.
         db(context).execSQL("UPDATE photos SET focus_x = 1 - focus_y, focus_y = focus_x WHERE id = ? AND focus_set = 2", arrayOf<Any>(id))
         change(context, id, ContentValues().apply { put("turn", ((photo(id)?.turn ?: 0) + 90) % 360) })
@@ -749,6 +817,147 @@ object Library {
         db(context).execSQL("UPDATE photos SET placed = 0 WHERE lat IS NULL AND uri LIKE 'content://media/%'")
     }
 
+    /** A face of a photo as it is written in the table "faceprints". */
+    class PrintRow(val n: Int, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val print: ByteArray)
+
+    /** What the search found in a photo, as it is written in the table "looks", with its faces. */
+    class LookRow(val photo: Long, val version: Int, val things: String, val colours: String, val faces: Int, val closed: Int, val smile: Float,
+        val scene: ByteArray? = null, val prints: List<PrintRow> = emptyList())
+
+    /** Everything the search has read, for every photo, with the faces. Call off the main thread. */
+    fun looks(context: Context): List<LookRow> {
+        val prints = HashMap<Long, MutableList<PrintRow>>()
+        db(context).rawQuery("SELECT photo, n, x0, y0, x1, y1, print FROM faceprints ORDER BY photo, n", null).use { c ->
+            while (c.moveToNext()) prints.getOrPut(c.getLong(0)) { ArrayList() } += PrintRow(c.getInt(1), c.getFloat(2), c.getFloat(3), c.getFloat(4), c.getFloat(5), c.getBlob(6) ?: ByteArray(0))
+        }
+        val out = ArrayList<LookRow>()
+        db(context).rawQuery("SELECT photo, version, things, colours, faces, closed, smile, scene FROM looks", null).use { c ->
+            while (c.moveToNext()) out += LookRow(c.getLong(0), c.getInt(1), c.getString(2), c.getString(3), c.getInt(4), c.getInt(5), c.getFloat(6),
+                if (c.isNull(7)) null else c.getBlob(7), prints[c.getLong(0)].orEmpty())
+        }
+        return out
+    }
+
+    /** The photos the search has not read under [version] or later. */
+    fun unlooked(context: Context, version: Int): List<Photo> {
+        val done = HashSet<Long>()
+        db(context).rawQuery("SELECT photo FROM looks WHERE version >= ?", arrayOf(version.toString())).use { c -> while (c.moveToNext()) done += c.getLong(0) }
+        return photos.filter { it.id !in done }
+    }
+
+    /**
+     * Writes what the search read; the index of photos itself is not reloaded. A face that was
+     * named before the photo was read again keeps its name: it is the new face whose frame lies
+     * most over the old one.
+     */
+    fun storeLooks(context: Context, batch: List<LookRow>) {
+        if (batch.isEmpty()) return
+        val db = db(context)
+        db.beginTransaction()
+        try {
+            batch.forEach {
+                db.insertWithOnConflict("looks", null, ContentValues().apply {
+                    put("photo", it.photo); put("version", it.version); put("things", it.things); put("colours", it.colours)
+                    put("faces", it.faces); put("closed", it.closed); put("smile", it.smile.toDouble()); put("scene", it.scene)
+                }, SQLiteDatabase.CONFLICT_REPLACE)
+                val old = ArrayList<PrintRow>()
+                db.rawQuery("SELECT n, x0, y0, x1, y1 FROM faceprints WHERE photo = ?", arrayOf(it.photo.toString())).use { c ->
+                    while (c.moveToNext()) old += PrintRow(c.getInt(0), c.getFloat(1), c.getFloat(2), c.getFloat(3), c.getFloat(4), ByteArray(0))
+                }
+                db.delete("faceprints", "photo = ?", arrayOf(it.photo.toString()))
+                it.prints.forEach { p ->
+                    db.insert("faceprints", null, ContentValues().apply {
+                        put("photo", it.photo); put("n", p.n); put("x0", p.x0.toDouble()); put("y0", p.y0.toDouble()); put("x1", p.x1.toDouble()); put("y1", p.y1.toDouble()); put("print", p.print)
+                    })
+                }
+                if (old.isNotEmpty()) refollow(db, it.photo, old, it.prints)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        if (batch.any { b -> tagged.any { it.photo == b.photo && it.face >= 0 } }) loadTags(context)
+    }
+
+    /** The names given to the faces [old] of [photo] go to the faces of [now] that lie where they lay; a name whose face is gone is let go. */
+    private fun refollow(db: SQLiteDatabase, photo: Long, old: List<PrintRow>, now: List<PrintRow>) {
+        val rows = ArrayList<Triple<Long, Int, Int>>()
+        db.rawQuery("SELECT tag, face, yes FROM tagged WHERE photo = ? AND face >= 0", arrayOf(photo.toString())).use { c -> while (c.moveToNext()) rows += Triple(c.getLong(0), c.getInt(1), c.getInt(2)) }
+        if (rows.isEmpty()) return
+        db.delete("tagged", "photo = ? AND face >= 0", arrayOf(photo.toString()))
+        fun overlap(a: PrintRow, b: PrintRow): Float {
+            val w = (minOf(a.x1, b.x1) - maxOf(a.x0, b.x0)).coerceAtLeast(0f)
+            val h = (minOf(a.y1, b.y1) - maxOf(a.y0, b.y0)).coerceAtLeast(0f)
+            val both = (a.x1 - a.x0) * (a.y1 - a.y0) + (b.x1 - b.x0) * (b.y1 - b.y0) - w * h
+            return if (both > 0f) w * h / both else 0f
+        }
+        rows.forEach { (tag, face, yes) ->
+            val was = old.firstOrNull { it.n == face } ?: return@forEach
+            val to = now.maxByOrNull { overlap(it, was) }?.takeIf { overlap(it, was) > 0.3f } ?: return@forEach
+            db.execSQL("INSERT OR REPLACE INTO tagged (tag, photo, face, yes) VALUES (?, ?, ?, ?)", arrayOf<Any>(tag, photo, to.n, yes))
+        }
+    }
+
+    // ------------------------------------------------------------------ names and tags taught to the search
+
+    /** A name of a person ([kind] 0) or a tag of photos ([kind] 1). */
+    class Tag(val id: Long, val name: String, val kind: Int)
+
+    /** Where a name or a tag was given: to the face [face] of [photo], or to the whole photo (-1); [yes] false is a counter-example. */
+    class Tagged(val tag: Long, val photo: Long, val face: Int, val yes: Boolean)
+
+    var tags by mutableStateOf<List<Tag>>(emptyList())
+        private set
+    var tagged by mutableStateOf<List<Tagged>>(emptyList())
+        private set
+
+    private fun loadTags(context: Context) {
+        val t = ArrayList<Tag>()
+        db(context).rawQuery("SELECT id, name, kind FROM tags ORDER BY name", null).use { c -> while (c.moveToNext()) t += Tag(c.getLong(0), c.getString(1), c.getInt(2)) }
+        val g = ArrayList<Tagged>()
+        db(context).rawQuery("SELECT tag, photo, face, yes FROM tagged", null).use { c -> while (c.moveToNext()) g += Tagged(c.getLong(0), c.getLong(1), c.getInt(2), c.getInt(3) != 0) }
+        tags = t
+        tagged = g
+    }
+
+    private fun tagId(db: SQLiteDatabase, name: String, kind: Int): Long {
+        db.rawQuery("SELECT id FROM tags WHERE name = ? AND kind = ?", arrayOf(name, kind.toString())).use { c -> if (c.moveToFirst()) return c.getLong(0) }
+        return db.insert("tags", null, ContentValues().apply { put("name", name); put("kind", kind) })
+    }
+
+    /** Gives [name] (a person's for [kind] 0, a tag for 1) to the face [face] of [photo] or to the whole photo (-1); [yes] null takes it away. */
+    fun setTagged(context: Context, name: String, kind: Int, photo: Long, face: Int, yes: Boolean?) {
+        val db = db(context)
+        val id = tagId(db, name.trim(), kind)
+        if (yes == null) db.delete("tagged", "tag = ? AND photo = ? AND face = ?", arrayOf(id.toString(), photo.toString(), face.toString()))
+        else db.execSQL("INSERT OR REPLACE INTO tagged (tag, photo, face, yes) VALUES (?, ?, ?, ?)", arrayOf<Any>(id, photo, face, if (yes) 1 else 0))
+        // A name given to one face of a photo is that face's alone.
+        if (yes == true && face >= 0) db.delete("tagged", "tag = ? AND photo = ? AND face >= 0 AND face != ? AND yes = 1", arrayOf(id.toString(), photo.toString(), face.toString()))
+        // A name or a tag given nowhere any more is forgotten.
+        db.execSQL("DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag FROM tagged)")
+        loadTags(context)
+    }
+
+    /** Calls the name or tag [id] [name]; where another of the same kind is called so already, the two become one. */
+    fun renameTag(context: Context, id: Long, name: String) {
+        val db = db(context)
+        val tag = tags.firstOrNull { it.id == id } ?: return
+        val other = tags.firstOrNull { it.kind == tag.kind && it.name == name.trim() && it.id != id }
+        if (other != null) {
+            db.execSQL("INSERT OR IGNORE INTO tagged (tag, photo, face, yes) SELECT ?, photo, face, yes FROM tagged WHERE tag = ?", arrayOf<Any>(other.id, id))
+            db.delete("tagged", "tag = ?", arrayOf(id.toString()))
+            db.delete("tags", "id = ?", arrayOf(id.toString()))
+        } else db.update("tags", ContentValues().apply { put("name", name.trim()) }, "id = ?", arrayOf(id.toString()))
+        loadTags(context)
+    }
+
+    /** Forgets the name or tag [id] and everywhere it was given. */
+    fun dropTag(context: Context, id: Long) {
+        db(context).delete("tagged", "tag = ?", arrayOf(id.toString()))
+        db(context).delete("tags", "id = ?", arrayOf(id.toString()))
+        loadTags(context)
+    }
+
     class Point(val id: Long, val x: Float, val y: Float)
 
     /** Writes the points the app found; a point set by hand in the meantime stays. */
@@ -776,7 +985,7 @@ object Library {
         val db = db(context)
         db.beginTransaction()
         try {
-            ids.forEach { db.delete("photos", "id = ?", arrayOf(it.toString())); db.delete("notes", "photo = ?", arrayOf(it.toString())) }
+            ids.forEach { db.delete("photos", "id = ?", arrayOf(it.toString())); db.delete("notes", "photo = ?", arrayOf(it.toString())); db.delete("looks", "photo = ?", arrayOf(it.toString())); db.delete("faceprints", "photo = ?", arrayOf(it.toString())); db.delete("tagged", "photo = ?", arrayOf(it.toString())) }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
